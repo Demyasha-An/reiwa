@@ -161,6 +161,7 @@ const SupportPage = lazy(navLoaders["/support"]);
 const PointsExchangePage = lazy(() => import("@/features/referrals/points-exchange-page"));
 const WheelPage = lazy(() => import("@/features/wheel/wheel-page"));
 const EventsPage = lazy(() => import("@/features/events/events-page"));
+const GiftEventPage = lazy(() => import("@/features/gift-event/gift-event-page"));
 const OnboardingPage = lazy(() => import("@/features/onboarding/onboarding-page"));
 const ClaimPage = lazy(() => import("@/features/auth/claim-page"));
 const FinishSetupPage = lazy(() => import("@/features/auth/finish-setup-page"));
@@ -268,6 +269,7 @@ export default function App() {
             <Route path="/referrals/exchange" element={<PointsExchangePage />} />
             <Route path="/wheel" element={<WheelPage />} />
             <Route path="/events" element={<EventsPage />} />
+            <Route path="/gift-event" element={<GiftEventPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/settings/privacy" element={<PrivacyPage />} />
             <Route path="/settings/notifications" element={<NotificationsSettingsPage />} />

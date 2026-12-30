@@ -38,6 +38,8 @@ import { useOnboardingContext } from "@/features/onboarding/onboarding-tour-cont
 import { useIsDesktop } from "@/hooks/use-is-desktop";
 import { useSignOut } from "@/features/auth/use-sign-out";
 import { profileName } from "@/components/layout/profile-name";
+import { GIFT_EVENT_ROUTE } from "@/features/gift-event/queries";
+import { GiftEventEntry } from "@/features/gift-event/gift-event-entry";
 import { AvatarEditor } from "./avatar-editor";
 import { ProfileNotices } from "./profile-notices";
 import { SignOutConfirmDialog } from "@/components/layout/sign-out-confirm-dialog";
@@ -260,6 +262,11 @@ function SettingsHome() {
           </ProfileGroup>
         </div>
         <div className="min-w-0 space-y-5">
+          <GiftEventEntry
+            enabled={Boolean(session?.id && !session.isBlocked)}
+            tint={iconTint("giftEvent")}
+            onOpen={() => navigate(GIFT_EVENT_ROUTE)}
+          />
           <ProfileGroup title={t("settings.groups.app")}>
             <MenuItem
               icon={<Globe className="h-5 w-5" />}

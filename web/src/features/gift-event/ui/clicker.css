@@ -1,0 +1,94 @@
+.card.clicker {
+  background: radial-gradient(ellipse at 50% 50%, #693cca66, transparent 68%), var(--surface);
+  position: relative; isolation: isolate; overflow: hidden;
+}
+.clicker::before {
+  content: ""; position: absolute; inset: 14% 0 24%; z-index: -1;
+  background: radial-gradient(circle, #fffb 1px, transparent 1.6px) 7px 30px / 83px 51px,
+    radial-gradient(circle, #ddc4ff99 .7px, transparent 1.4px) 0 0 / 47px 37px;
+  mask-image: radial-gradient(black, transparent 84%);
+}
+.reward { font-size: 14px; color: var(--lilac) }
+/* Ёлочная игрушка: стеклянный шар с колпачком, кольцом и нитью. */
+.sphere {
+  --size: clamp(134px, 24dvh, 214px);
+  /* Кольцо выступает над шаром на 15% его размера, нить — ещё на 20px. */
+  --ring: calc(var(--size) * .15);
+  --thread: 20px;
+  position: relative; isolation: isolate; width: var(--size); aspect-ratio: 1;
+  margin: calc(var(--ring) + var(--thread) + 8px) auto 15px; border-radius: 50%; display: grid; place-items: center;
+  user-select: none; transition: transform .12s; transform-origin: 50% calc(-1 * (var(--ring) + var(--thread)));
+  animation: sway 5.5s ease-in-out infinite;
+  background:
+    radial-gradient(ellipse at 30% 20%, #ffffffd9 0, #ffffff66 7%, transparent 19%),
+    radial-gradient(ellipse at 74% 84%, #ffb3ff80 0, transparent 28%),
+    radial-gradient(circle at 20% 62%, #ffffff59 0 2px, transparent 3px),
+    radial-gradient(circle at 78% 40%, #ffffff59 0 2px, transparent 3px),
+    radial-gradient(circle at 60% 72%, #ffffff40 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 50% 46%, #c08cff 0, #7a35e6 46%, #3a1088 72%, #8a4be6 80%, #24085c 100%);
+  box-shadow:
+    inset 0 -16px 28px #cb89ff80, inset 0 10px 20px #ffffff2e, inset 0 0 0 1px #ffffff1f,
+    0 16px 28px #12072699, 0 0 34px #a855f766, 0 0 90px #7f39ef4d;
+}
+/* Колпачок: металлический, закрывает низ кольца. */
+.sphere::before {
+  content: ""; position: absolute; z-index: 2; left: 50%; top: -8%; width: 24%; height: 11%;
+  transform: translateX(-50%); border-radius: 5px 5px 3px 3px;
+  background: linear-gradient(90deg, #7d7596, #f6f2ff 32%, #b7aed4 58%, #6a6285);
+  box-shadow: 0 2px 3px #0c051c99, inset 0 -2px 0 #00000026;
+}
+/* Кольцо-дужка: центр чуть ниже края колпачка, поэтому из-за него выходит только верхняя дуга. */
+.sphere::after {
+  content: ""; position: absolute; z-index: 1; left: 50%; top: calc(-1 * var(--ring)); width: var(--ring); aspect-ratio: 1;
+  transform: translateX(-50%); border-radius: 50%;
+  border: max(2px, calc(var(--size) * .017)) solid; border-color: #f6f2ff #b7aed4 #7d7596 #d9d2ee;
+  box-shadow: 0 1px 2px #0c051c99;
+}
+/* Нить: от верха кольца вверх и заканчивается ниже заголовка карточки. */
+.sphere .string {
+  position: absolute; z-index: 0; left: 50%; top: calc(-1 * (var(--ring) + var(--thread))); width: 2px; height: calc(var(--thread) + 2px);
+  transform: translateX(-50%); background: linear-gradient(#d9d2ee00, #d9d2ee);
+}
+.sphere svg { width: 66%; filter: brightness(0) invert(1) drop-shadow(0 3px 4px #45099166); pointer-events: none }
+.sphere:active:not(:disabled) { transform: scale(.93); transition-duration: .04s }
+@keyframes sway { 0%, 100% { rotate: -1.6deg } 50% { rotate: 1.6deg } }
+@media (prefers-reduced-motion: reduce) { .sphere { animation: none } }
+/* Всплывающие «+1» и «+3 дня» остаются на стекле и не доходят до колпачка и нити. */
+.sphere strong { position: absolute; z-index: 3; top: 30%; white-space: nowrap; text-shadow: 0 2px 6px #271042; font-size: 24px; animation: rise .6s both }
+@keyframes rise { to { translate: 0 calc(var(--size) * -.16); opacity: 0 } }
+.clicker .count { font-size: 14px; font-variant-numeric: tabular-nums }
+.clicker span { color: var(--muted) }
+.clicker .note { margin-top: 10px; color: var(--muted); font-size: 13px; line-height: 1.45 }
+/* Серия: горизонтальная шкала из трёх точек по центру карточки; достигнутые точки подсвечены. */
+.clicker .streak { display: flex; flex-direction: column; gap: 10px; text-align: center; min-width: 0 }
+.clicker .streak-title { font-size: 13px; color: var(--lilac) }
+.clicker .streak-line {
+  --fill: 0;
+  --edge: 2.25em;
+  position: relative; display: flex; justify-content: space-between; width: 100%;
+  font-size: clamp(12px, 2.5vw, 14px);
+  margin: 0; padding: 0; list-style: none;
+}
+.clicker .streak-line::before, .clicker .streak-line::after {
+  content: ""; position: absolute; top: 6px; height: 2px; border-radius: 2px;
+}
+.clicker .streak-line::before { inset-inline: var(--edge); background: #ffffff24 }
+.clicker .streak-line::after {
+  left: var(--edge); right: var(--edge); background: var(--accent);
+  transform: scaleX(var(--fill)); transform-origin: left;
+}
+.clicker .streak-line li {
+  position: relative; z-index: 1; display: grid; justify-items: center; gap: 1px;
+  flex: 0 0 calc(2 * var(--edge)); line-height: 1.25; color: var(--muted);
+}
+.clicker .streak-line i { width: 14px; height: 14px; margin-bottom: 4px; border-radius: 50%; background: #1a1625; border: 2px solid #ffffff40 }
+.clicker .streak-line em { font-style: normal; font-weight: 700 }
+.clicker .streak-line .on { color: white }
+.clicker .streak-line .on i { background: var(--accent); border-color: #e2c7ff }
+.clicker .streak-line .on em { color: var(--lilac) }
+.clicker .streak-line .now i { box-shadow: 0 0 0 4px #a855f740, 0 0 12px 2px #a855f7 }
+.clicker .streak-note { font-size: 13px; line-height: 1.35; text-wrap: balance }
+progress { appearance: none; border: none; width: 100%; height: 8px; border-radius: 4px; background: #ffffff19; overflow: hidden }
+progress::-webkit-progress-bar { background: transparent }
+progress::-webkit-progress-value { background: linear-gradient(90deg, var(--accent), #edb3ff); border-radius: 4px }
+progress::-moz-progress-bar { background: var(--accent) }

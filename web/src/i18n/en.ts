@@ -931,6 +931,7 @@ export const en: RuDict = {
     groups: {
       account: 'Account',
       finance: 'Finances',
+      entertainment: 'Entertainment',
       app: 'App',
       help: 'Help',
     },
@@ -1035,6 +1036,19 @@ export const en: RuDict = {
     replayTutorialSub: 'Take the cabinet intro tour again',
     onboardingPage: 'Introduction',
     onboardingPageSub: 'Four steps on how the cabinet works',
+    giftEvent: 'Gift a Present',
+    giftEventSub: 'Holiday practice: toss presents into chimneys, no rewards',
+  },
+  giftEvent: {
+    title: 'Gift a Present',
+    back: 'Back',
+    backToProfile: 'Back to profile',
+    loading: 'Checking whether practice is available…',
+    unavailableTitle: 'Practice unavailable',
+    loadError: 'Could not check whether practice is available. Please try again.',
+    retry: 'Try again',
+    disabledTitle: 'Practice unavailable',
+    disabled: 'Holiday practice is not available right now. Check back later.',
   },
   paymentMethods: {
     setupTitle: 'Add a card for autopay',

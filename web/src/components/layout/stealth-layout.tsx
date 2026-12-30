@@ -164,6 +164,11 @@ export default function StealthLayout() {
   const { branding } = useBranding();
   const isDesktop = useIsDesktop();
   const location = useLocation();
+  // The gift event is an immersive, full-viewport game: it draws its own
+  // navigation and back button, so the cabinet sidebar/pill would only be a
+  // second navigation bar underneath it. The route stays protected and keeps
+  // the same shell (session, gates, realtime, error boundary).
+  const immersiveGame = /^\/gift-event\/?$/.test(location.pathname);
   /**
    * The ground the current route asked the shell to paint, or nothing.
    *
@@ -447,9 +452,11 @@ export default function StealthLayout() {
               The tour anchor follows the same rule as mobile — it sits on
               the element the spotlight should ring, and here that element
               is this slot, which hugs `<SideNav>` exactly. */}
-          <div className="relative z-20 shrink-0" data-tour="bottom-nav">
-            <SideNav />
-          </div>
+          {!immersiveGame && (
+            <div className="relative z-20 shrink-0" data-tour="bottom-nav">
+              <SideNav />
+            </div>
+          )}
           {/* The ground a route asked for, on `<main>` rather than inside the
               column. A concept painted in the column is a themed rectangle
               floating in the cabinet's own black with a seam down each side —
@@ -468,10 +475,10 @@ export default function StealthLayout() {
               className="scroll-area relative flex-1 overflow-x-hidden overflow-y-auto"
               id={MAIN_CONTENT_ID}
               tabIndex={-1}
-              style={backdropStyle}
+              style={immersiveGame ? undefined : backdropStyle}
             >
               <PageRail colour={backdrop?.rail ?? null} />
-              <PageTransition path={location.pathname} wide>
+              <PageTransition path={location.pathname} wide={!immersiveGame}>
                 <RouteContentBoundary key={accountKey}>
                   <Placements path={location.pathname}><Outlet /></Placements>
                 </RouteContentBoundary>
@@ -479,7 +486,7 @@ export default function StealthLayout() {
             </main>
           </div>
         </div>
-        <HintController audience={hintAudience} />
+        {!immersiveGame && <HintController audience={hintAudience} />}
       </OnboardingTourProvider>
       </OperatorTimeZoneProvider>
     );
@@ -496,7 +503,11 @@ export default function StealthLayout() {
         <SkipToContentLink />
         {hasAppBackground ? <AppBackground /> : <NetworkBg />}
 
-        <div key="route-shell" className="app-shell z-10 flex flex-col overflow-hidden">
+        <div
+          key="route-shell"
+          className="app-shell z-10 flex flex-col overflow-hidden"
+          style={immersiveGame ? { maxWidth: "none", borderInline: "none", boxShadow: "none" } : undefined}
+        >
           {/* Scrollable main content; route changes render synchronously.
 
               The bottom padding is the room the floating navigation would
@@ -539,8 +550,8 @@ export default function StealthLayout() {
               // A route's own ground, if it asked for one. It stops at the
               // capsule for the same reason it stops at the sidebar on a
               // desktop: the navigation is not inside `<main>`.
-              ...backdropStyle,
-              paddingBottom: BOTTOM_NAV_CONTENT_INSET,
+              ...(immersiveGame ? {} : backdropStyle),
+              paddingBottom: immersiveGame ? 0 : BOTTOM_NAV_CONTENT_INSET,
               // The same length again, as the scrollport's "keep this clear"
               // margin. The browser scrolls a focused field into view by
               // aligning it with the nearest scrollport EDGE, and this
@@ -551,7 +562,7 @@ export default function StealthLayout() {
               // padding declared here it stops exactly at the capsule's top
               // edge instead. The row layout never needed this: its scrollport
               // ended where the navigation began.
-              scrollPaddingBottom: BOTTOM_NAV_CONTENT_INSET,
+              scrollPaddingBottom: immersiveGame ? 0 : BOTTOM_NAV_CONTENT_INSET,
             }}
           >
             <PageRail colour={backdrop?.rail ?? null} />
@@ -580,11 +591,13 @@ export default function StealthLayout() {
                   nothing: this box lands inside the padding the scroller has
                   already reserved, so the chat and the centred screens neither
                   scroll nor move (verified — their scroll range stays 0). */}
-              <div
-                aria-hidden
-                data-bottom-nav-room
-                style={{ height: BOTTOM_NAV_CONTENT_INSET }}
-              />
+              {!immersiveGame && (
+                <div
+                  aria-hidden
+                  data-bottom-nav-room
+                  style={{ height: BOTTOM_NAV_CONTENT_INSET }}
+                />
+              )}
             </PageTransition>
           </main>
 
@@ -603,12 +616,14 @@ export default function StealthLayout() {
               `<BottomNav>`: this slot now spans the width of the screen, and
               `SpotlightOverlay` rings whatever `[data-tour="bottom-nav"]`
               measures. Left here it would ring the whole width. */}
-          <div className="bottom-nav-floating z-20">
-            <BottomNav />
-          </div>
+          {!immersiveGame && (
+            <div className="bottom-nav-floating z-20">
+              <BottomNav />
+            </div>
+          )}
         </div>
       </div>
-      <HintController audience={hintAudience} />
+      {!immersiveGame && <HintController audience={hintAudience} />}
     </OnboardingTourProvider>
     </OperatorTimeZoneProvider>
   );

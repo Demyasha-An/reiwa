@@ -1,0 +1,13 @@
+/*
+ * Game typography must be declared in the document, not inside the screen's
+ * shadow root: Chromium does not fetch an @font-face declared in a shadow tree.
+ * The family name is specific to the game so it never competes with cabinet
+ * fonts or the operator's font overrides.
+ */
+@font-face {
+  font-family: "Gift Event Medeo";
+  src: url("/fonts/medeo.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}

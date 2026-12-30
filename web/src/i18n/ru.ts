@@ -961,6 +961,7 @@ export const ru = {
     groups: {
       account: 'Аккаунт',
       finance: 'Финансы',
+      entertainment: 'Развлечения',
       app: 'Приложение',
       help: 'Помощь',
     },
@@ -1065,6 +1066,19 @@ export const ru = {
     replayTutorialSub: 'Пройти вводный тур по кабинету ещё раз',
     onboardingPage: 'Знакомство',
     onboardingPageSub: 'Четыре шага о том, как устроен кабинет',
+    giftEvent: 'Подари подарок',
+    giftEventSub: 'Новогодняя тренировка: бросай подарки в трубы без наград',
+  },
+  giftEvent: {
+    title: 'Подари подарок',
+    back: 'Назад',
+    backToProfile: 'Вернуться в профиль',
+    loading: 'Проверяем, доступна ли тренировка…',
+    unavailableTitle: 'Тренировка недоступна',
+    loadError: 'Не удалось проверить доступность тренировки. Попробуйте ещё раз.',
+    retry: 'Повторить',
+    disabledTitle: 'Тренировка недоступна',
+    disabled: 'Новогодняя тренировка сейчас недоступна. Заглядывайте позже.',
   },
   paymentMethods: {
     setupTitle: 'Добавить карту для автосписаний',

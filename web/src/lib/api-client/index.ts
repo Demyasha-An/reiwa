@@ -16,6 +16,21 @@
  */
 export { apiClient } from "./transport.js";
 
+// Gift event (the seasonal game screen, `/api/v1/gift-event/*` endpoints)
+export {
+  getGiftEventStatus,
+  getGiftEventBootstrap,
+  getGiftEventLeaderboard,
+  getGiftEventPrizes,
+  getGiftEventSubscription,
+  sendGiftEvent,
+  toGiftEventWireEvent,
+  GiftEventRequestError,
+  type GiftEventStatus,
+  type GiftEventRequestOptions,
+  type GiftEventWireEvent,
+} from "./gift-event.js";
+
 // Quests (gamification)
 export {
   getQuests,
