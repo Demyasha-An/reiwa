@@ -92,6 +92,7 @@ import { createPartnerRouter } from "./routes/partner.js";
 import { createAdvertisingRouter } from "./routes/advertising.js";
 import { createSupportRouter } from "./routes/support.js";
 import { createQuestsRouter } from "./routes/quests.js";
+import { createGiftEventRouter } from "./routes/gift-event.js";
 import { createWheelRouter } from "./routes/wheel.js";
 import { createContestsRouter } from "./routes/contests.js";
 import { createSupportGuestRouter } from "./routes/support-guest.js";
@@ -579,6 +580,7 @@ export function createApp(deps: CreateAppDeps) {
   app.use("/api/v1", createAdvertisingRouter(deps));
   app.use("/api/v1", createSupportRouter(deps));
   app.use("/api/v1", createQuestsRouter(deps));
+  app.use("/api/v1", createGiftEventRouter(deps));
   app.use("/api/v1", createWheelRouter(deps));
   app.use("/api/v1", createContestsRouter(deps));
   // Anonymous guest support chat — public (no session). Abuse protection is

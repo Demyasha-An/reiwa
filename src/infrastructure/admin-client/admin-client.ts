@@ -34,6 +34,7 @@ import {
   EventsNamespace,
   ExtAuthNamespace,
   FaqNamespace,
+  GiftEventNamespace,
   LegalDocumentsNamespace,
   ConnectPageNamespace,
   LinkingNamespace,
@@ -87,6 +88,7 @@ export class AdminClient {
   readonly extAuth: ExtAuthNamespace;
   readonly linking: LinkingNamespace;
   readonly push: PushNamespace;
+  readonly giftEvent: GiftEventNamespace;
   readonly quests: QuestsNamespace;
   readonly wheel: WheelNamespace;
   readonly contests: ContestsNamespace;
@@ -126,6 +128,7 @@ export class AdminClient {
     this.extAuth = new ExtAuthNamespace(this.transport);
     this.linking = new LinkingNamespace(this.transport);
     this.push = new PushNamespace(this.transport);
+    this.giftEvent = new GiftEventNamespace(this.transport);
     this.quests = new QuestsNamespace(this.transport);
     this.wheel = new WheelNamespace(this.transport);
     this.contests = new ContestsNamespace(this.transport);

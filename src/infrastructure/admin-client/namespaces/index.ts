@@ -47,6 +47,8 @@ export { PaymentMethodsNamespace } from './payment-methods.js';
 export { PromocodesNamespace } from './promocodes.js';
 export { PushNamespace } from './push.js';
 export type { WebPushSubscriptionPayload } from './push.js';
+export { GiftEventNamespace } from './gift-event.js';
+export type { GiftEventAction, GiftEventRequest } from './gift-event.js';
 export { QuestsNamespace } from './quests.js';
 export { WheelNamespace } from './wheel.js';
 export { ContestsNamespace } from './contests.js';
