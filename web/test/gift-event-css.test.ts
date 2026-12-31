@@ -22,6 +22,16 @@ describe("gift event typography and shadow CSS resets", () => {
     expect(page).toContain('import "./gift-event-font.css"');
   });
 
+  it("keeps the play button reachable above the floating nav on short narrow screens", () => {
+    const css = withoutComments(read("../src/features/gift-event/ui/styles.css"));
+    // The floating nav needs the layout's bottom clearance at least once its height grows…
+    expect(css).toMatch(/\.layout\s*\{[^}]*padding:[^}]*calc\(env\(safe-area-inset-bottom\) \+ 104px\)/);
+    // …and on 320×568-style screens the home cards compact so «Играть» stays above the nav.
+    expect(css).toMatch(/@media \(max-width: 400px\) and \(max-height: 760px\)/);
+    expect(css).toMatch(/\.preview h2 \{ font-size: 20px \}/);
+    expect(css).toMatch(/\.home \.sphere \{ --size: clamp\(104px, 18dvh, 150px\) \}/);
+  });
+
   it("keeps every element reset at element specificity so game classes can override it", () => {
     const css = withoutComments(read("../src/features/gift-event/ui/gift-event.css"));
     // No descendant selector may inflate the reset to class specificity:

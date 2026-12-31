@@ -51,7 +51,10 @@ export function mountClicker(
     const now = streak(data.state, data.config.today);
     const reached = Math.min(now.days, 3);
     line.style.setProperty('--fill', String(reached > 1 ? (reached - 1) / 2 : 0));
-    series.querySelector('.streak-title')!.textContent = now.days ? `Серия: ${days(now.days)}` : 'Серия прервана';
+    // «Прервана» пишем только когда серия действительно была вчера и сгорела;
+    // до первого визита серия просто ещё не начата.
+    const title = now.days ? `Серия: ${days(now.days)}` : now.started ? 'Серия прервана' : 'Серия пока не начата';
+    series.querySelector('.streak-title')!.textContent = title;
     line.querySelectorAll('li').forEach((point, index) => {
       point.classList.toggle('on', index < reached);
       point.classList.toggle('now', now.counted && index === reached - 1);

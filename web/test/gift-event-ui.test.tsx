@@ -273,6 +273,142 @@ describe("gift event screen lifecycle", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("does not call a first visit a broken streak and shows the bonus that is available today", async () => {
+    vi.useFakeTimers({
+      toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date", "performance"],
+    });
+    const firstVisit: Bootstrap = {
+      ...giftEventTrainingBootstrap,
+      config: { ...giftEventTrainingBootstrap.config, trainingOnly: false, openAccess: false },
+      state: {
+        ...state,
+        streak: { date: null, days: 0 },
+        game: { ...state.game, bonusDate: null, attempts: 0, total: null },
+      },
+    };
+    const adapter = fakeAdapter({ bootstrap: vi.fn().mockResolvedValue(firstVisit) });
+    const { root, cleanup } = mount(adapter);
+    await flush();
+    expect(root.textContent).not.toContain("Серия прервана");
+    expect(root.textContent).toContain("Серия пока не начата");
+    // Бонус дня на первом визите недоступен — экран не обещает его сегодня.
+    expect(root.textContent).toContain("со 2-го дня");
+
+    // Вчерашняя серия из 1 дня: сегодня бонус уже +1 после продления.
+    const returning: Bootstrap = {
+      ...firstVisit,
+      state: { ...firstVisit.state, streak: { date: "2026-12-30", days: 1 } },
+    };
+    adapter.bootstrap = vi.fn().mockResolvedValue(returning);
+    cleanup();
+
+    const second = mount(fakeAdapter({ bootstrap: vi.fn().mockResolvedValue(returning) }));
+    await flush();
+    expect(second.root.textContent).toContain("Бонус дня: +1 за первую завершённую попытку с попаданием");
+    expect(second.root.textContent).not.toContain("Серия прервана");
+    second.cleanup();
+  });
+
+  it("explains event_disabled and draw_closed instead of a dead end", async () => {
+    vi.useFakeTimers();
+    const disabled = fakeAdapter({
+      bootstrap: vi.fn().mockRejectedValue({ code: "event_disabled" }),
+    });
+    const first = mount(disabled);
+    await flush();
+    expect(first.root.textContent).toContain("Тренировка недоступна");
+    expect(first.root.textContent).toContain("не проводится");
+    buttonByText(first.root, "Обновить").click();
+    await flush();
+    expect(disabled.bootstrap).toHaveBeenCalledTimes(2);
+    first.cleanup();
+
+    const closed = fakeAdapter({
+      bootstrap: vi.fn().mockRejectedValue({ code: "draw_closed" }),
+      prizes: vi.fn().mockResolvedValue({ list: content.prizes, drawAt: "2027-01-10T18:00:00.000Z", drawn: true, mine: null }),
+    });
+    const second = mount(closed);
+    await flush();
+    expect(second.root.textContent).toContain("Розыгрыш завершён");
+    expect(buttonByText(second.root, "Обновить")).toBeTruthy();
+    second.cleanup();
+  });
+
+  it("ignores a second click on «Играть» while roundStart is still in flight", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("requestAnimationFrame", undefined);
+    vi.stubGlobal("cancelAnimationFrame", undefined);
+    const roundState: GameState = {
+      ...state,
+      game: {
+        ...state.game,
+        attempts: 1,
+        round: { seed: 7, started: 1, date: "2026-12-31", gifts: 20, lastThrow: 0, catches: 0 },
+      },
+    };
+    let resolveRound!: (value: EventResponse) => void;
+    const send = vi.fn((event: GameEvent): Promise<EventResponse> => {
+      if (event.type === "roundStart") {
+        return new Promise<EventResponse>((resolve) => { resolveRound = resolve; });
+      }
+      return Promise.resolve({ state: roundState, result: result() });
+    });
+    const adapter = fakeAdapter({ send });
+    const { root, cleanup } = mount(adapter);
+    await flush();
+
+    const play = buttonByText(root, "Играть");
+    play.click();
+    await flush(2);
+    // The button is disabled while the request is in flight and a second start is ignored.
+    expect(play.disabled).toBe(true);
+    play.disabled = false;
+    play.click();
+    play.click();
+    await flush(2);
+    expect(send.mock.calls.filter(([event]) => event.type === "roundStart")).toHaveLength(1);
+
+    resolveRound({ state: roundState, result: result() });
+    await flush(12);
+    expect(root.querySelector(".arena .match")).toBeTruthy();
+    cleanup();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("leaving the arena during a round cancels the frame timer and never sends roundFinish", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("requestAnimationFrame", undefined);
+    vi.stubGlobal("cancelAnimationFrame", undefined);
+    const roundState: GameState = {
+      ...state,
+      game: {
+        ...state.game,
+        attempts: 1,
+        round: { seed: 7, started: 1, date: "2026-12-31", gifts: 20, lastThrow: 0, catches: 0 },
+      },
+    };
+    const send = vi.fn().mockImplementation(async (event: GameEvent) => {
+      if (event.type === "roundStart") return { state: roundState, result: result() } satisfies EventResponse;
+      return { state: roundState, result: result() } satisfies EventResponse;
+    });
+    const adapter = fakeAdapter({ send });
+    const { root, cleanup } = mount(adapter);
+    await flush();
+
+    buttonByText(root, "Играть").click();
+    await flush(12);
+    expect(root.querySelector(".arena .match")).toBeTruthy();
+
+    // Пользователь уходит из раунда кнопкой «назад» внутри арены.
+    root.querySelector<HTMLButtonElement>("[data-gift-back]")!.click();
+    cleanup();
+    expect(root.innerHTML).toBe("");
+    await vi.advanceTimersByTimeAsync(31_000);
+    await flush();
+    expect(send.mock.calls.map(([event]) => event.type)).not.toContain("roundFinish");
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("shows the eligibility gate with channel and cabinet actions when the game refuses", async () => {
     vi.useFakeTimers();
     const refusal = {

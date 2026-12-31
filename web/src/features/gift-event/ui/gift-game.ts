@@ -165,6 +165,15 @@ export function play(
       if (!result.game) throw new Error('no_game');
       done(result.game);
     } catch (error) {
+      const code = (error as { code?: unknown } | null)?.code;
+      // Тренировка уже закрыта (или её отключили) — показываем, что
+      // попытка не сохранилась, и возвращаемся на главный экран с обновлением,
+      // вместо тупикового экрана ошибки.
+      if (code === 'event_disabled' || code === 'draw_closed' || code === 'campaign_over' || (error instanceof Error && error.message === 'campaign_over')) {
+        status.textContent = 'Тренировка завершена — попытка не сохранена.';
+        later(() => failure(error, () => {}), 1600);
+        return;
+      }
       ending = false;
       failure(error, finish);
     }
@@ -277,6 +286,12 @@ export function play(
       if (stopped) return;
       const code = (error as { code?: unknown } | null)?.code;
       const hot = typeof code === 'string' && code.toUpperCase() === 'CHIMNEY_HOT';
+      if (code === 'event_disabled' || code === 'draw_closed' || code === 'campaign_over' || (error instanceof Error && error.message === 'campaign_over')) {
+        // Сервер закрыл тренировку посреди раунда: не даём сделать ещё бросок.
+        gifts = 0;
+        status.textContent = 'Тренировка завершена — попытка не сохранена.';
+        return;
+      }
       status.textContent = hot ? t.hotBlocked : t.failed;
       // Отказ не тратит подарок: показываем, что он вернулся.
       if (hot && !reduced) {

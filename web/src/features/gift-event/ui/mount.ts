@@ -6,7 +6,7 @@ import { giftBox } from './gift-box';
 import { play } from './gift-game';
 import { parcel } from './parcel';
 import { logo } from './logo';
-import { dayBonus, isTest, ratingPoints, streak } from './rewards';
+import { isTest, ratingPoints, streak, upcomingBonus } from './rewards';
 import { beforeStart, mskDate } from './refresh';
 import { days, scores, t } from './strings';
 import { mountSubscription } from './subscription';
@@ -84,6 +84,8 @@ export function mountGiftEvent(
   let current: Tab = 'hub';
   let day = mskDate();
   let busy = false;
+  /** A roundStart request is in flight; a second click on «Играть» is ignored. */
+  let starting = false;
   let disposed = false;
   let queue: Promise<unknown> = Promise.resolve();
   let clock: number | undefined;
@@ -149,6 +151,25 @@ export function mountGiftEvent(
   function failure(error: unknown, retry: () => void) {
     if (disposed) return;
     const e = (error ?? {}) as Failure;
+    // draw_closed — итоги готовы, призовой экран доступен даже без bootstrap.
+    if (e.code === 'draw_closed') {
+      setScreen(`<div class="ny-gate">${back('corner')}<section class="card gate">
+        ${logo}<h1>Розыгрыш завершён</h1><p>Тренировка закрыта. Итоги турнира уже можно посмотреть.</p></section></div>`);
+      const panel = root.querySelector<HTMLElement>('section');
+      if (!panel) return;
+      if (data) panel.append(button('Призы турнира', () => show('gift')));
+      panel.append(button('Обновить', () => void load(), 'plain'));
+      return;
+    }
+    // event_disabled / campaign_over — не «ошибка»: экран объясняет состояние и даёт обновление.
+    if (e.code === 'event_disabled' || e.code === 'campaign_over') {
+      setScreen(`<div class="ny-gate">${back('corner')}<section class="card gate">
+        ${logo}<h1>Тренировка недоступна</h1><p>Новогодняя тренировка сейчас не проводится. Загляните позже.</p></section></div>`);
+      const panel = root.querySelector<HTMLElement>('section');
+      if (!panel) return;
+      panel.append(button('Обновить', () => void load()));
+      return;
+    }
     const gate = e.code === 'not_eligible';
     const reason = e.reason === 'channel' || e.reason === 'subscription' ? e.reason : 'unavailable';
     const channel = e.channelUrl || data?.config.channelUrl;
@@ -165,6 +186,7 @@ export function mountGiftEvent(
 
   async function load() {
     if (disposed) return;
+    if (busy) return;
     setScreen(`<div class="ny-gate">${back('corner')}<div role="status">Загрузка…</div></div>`);
     busy = true;
     try {
@@ -260,7 +282,7 @@ export function mountGiftEvent(
     const game = document.createElement('section');
     game.className = 'card preview';
     const today = data!.config.today;
-    const bonus = dayBonus(data!.state, today);
+    const bonus = upcomingBonus(data!.state, today);
     const test = isTest(data!);
     game.innerHTML = `<div class="panorama">${winter()}<div>${parcel}</div></div>
       <h2>${t.game}</h2><p>${t.hint}</p>
@@ -275,9 +297,12 @@ export function mountGiftEvent(
 
   async function start() {
     const boot = data;
-    if (disposed || busy || !boot) return;
+    if (disposed || busy || !boot || starting) return;
     if (day !== mskDate()) return load();
+    starting = true;
     busy = true;
+    const playButton = [...root.querySelectorAll('button')].find((el) => el.textContent?.trim() === t.play || el.textContent?.trim() === t.replay);
+    if (playButton) playButton.disabled = true;
     setScreen(`<div class="ny-gate">${back('corner')}<div role="status">Готовим подарки…</div></div>`);
     try {
       // Let earlier hub actions settle before timing the round-start request.
@@ -288,6 +313,7 @@ export function mountGiftEvent(
       // leg to approximate the server start without relying on clock sync.
       const sentAt = performance.now();
       await send({ type: 'roundStart', now: Date.now(), date: boot.config.today, seed: 1 });
+      starting = false;
       const receivedAt = performance.now();
       if (disposed) return;
       const roundStartedAt = sentAt + (receivedAt - sentAt) / 2;
@@ -320,8 +346,10 @@ export function mountGiftEvent(
         roundStartedAt,
       );
     } catch (e) {
+      starting = false;
       if (disposed) return;
       busy = false;
+      if (playButton && playButton.isConnected) playButton.disabled = false;
       failure(e, () => void load());
     }
   }
@@ -344,7 +372,7 @@ export function mountGiftEvent(
     if (panel) playAction(panel, remaining() === data!.content.game.attemptsPerDay ? t.play : t.replay);
   }
 
-  async function prizes(body: HTMLElement) {
+  async function showPrizes(body: HTMLElement) {
     await queue;
     if (disposed || !body.isConnected) return;
     const { drawn, mine, drawAt } = await adapter.prizes();
@@ -391,7 +419,7 @@ export function mountGiftEvent(
       <div class="row">Дней к подписке<b>${earnedDays ?? 0}</b></div>
       <div class="row">Ожидают переноса<b>${pendingDays ?? 0}</b></div>
       <p>${isTest(data) ? 'Тест: дни не начисляются.' : 'Дни переносит администратор.'}</p>`}
-      <div class="row">Серия<b>${series.days ? `${days(series.days)}${series.boost ? ` · +${series.boost}%` : ''}` : 'прервана'}</b></div>
+      <div class="row">Серия<b>${series.days ? `${days(series.days)}${series.boost ? ` · +${series.boost}%` : ''}` : series.started ? 'прервана' : 'не начата'}</b></div>
       <div class="row">Очки рейтинга<b>${ratingPoints(state)}</b></div></section>
       ${!config.trainingOnly && (state.points > 0 || (pendingPoints ?? 0) > 0) ? `<section class="card"><h2>Архив начислений</h2>
       <p>Эти баллы d3mvpn не входят в рейтинг.</p>
@@ -434,7 +462,7 @@ export function mountGiftEvent(
     const body = shell(tab);
     if (tab === 'hub') return home(body);
     body.innerHTML = '<p role="status">Загрузка…</p>';
-    void ({ rating, gift: prizes, profile })[tab](body).catch(e => {
+    void ({ rating, gift: showPrizes, profile })[tab](body).catch(e => {
       if (body.isConnected && !disposed) failure(e, () => show(tab));
     });
   }
