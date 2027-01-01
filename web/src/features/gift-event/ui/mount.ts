@@ -8,7 +8,7 @@ import { parcel } from './parcel';
 import { logo } from './logo';
 import { isTest, ratingPoints, streak, upcomingBonus } from './rewards';
 import { beforeStart, mskDate } from './refresh';
-import { days, scores, t } from './strings';
+import { days, scores, t, transferNote } from './strings';
 import { mountSubscription } from './subscription';
 import { CABINET, CHANNEL, safeInvite } from '../links';
 
@@ -197,8 +197,8 @@ export function mountGiftEvent(
     const panel = root.querySelector<HTMLElement>('section');
     if (!panel) return;
     if (gate) {
-      panel.append(button('Подписаться на канал', () => adapter.openUrl(CHANNEL), reason === 'channel' ? 'primary' : 'secondary'));
-      panel.append(button('Открыть кабинет', () => adapter.openUrl(CABINET), reason === 'subscription' ? 'primary' : 'secondary'));
+      panel.append(button('Подписаться на канал', () => adapter.openUrl(CHANNEL)));
+      panel.append(button('Открыть кабинет', () => adapter.openUrl(CABINET), 'secondary'));
     }
     panel.append(button(gate ? 'Проверить ещё раз' : t.retry, gate ? () => void load() : retry, gate ? 'plain' : 'primary'));
     if (!gate && data) panel.append(button('На главную', refreshHome, 'plain'));
@@ -481,9 +481,10 @@ export function mountGiftEvent(
     const series = streak(state, config.today);
     body.innerHTML = `<h1>Профиль</h1><section class="card"><h2>${escape(player.name)}</h2>
       ${!live() ? '<p>Тренировка без проверки подписки и выдачи наград.</p>' : `
-      <div class="row">Дней к подписке<b>${earnedDays ?? 0}</b></div>
-      <div class="row">На подтверждении<b>${pendingDays ?? 0}</b></div>
-      <p>Дни добавятся к подписке после подтверждения администратором.</p>`}
+      <div class="row">Заработано дней<b>${earnedDays ?? 0}</b></div>
+      <div class="row">Ожидают переноса<b>${pendingDays ?? 0}</b></div>
+      <p>Для игры нужна только подписка на канал @d3mvpn в Telegram.</p>
+      <p>${transferNote(data.subscription)}</p>`}
       <div class="row">Серия<b>${series.days ? `${days(series.days)}${series.boost ? ` · +${series.boost}%` : ''}` : series.started ? 'прервана' : 'не начата'}</b></div>
       <div class="row">Очки рейтинга<b>${ratingPoints(state)}</b></div></section>
       ${live() && (state.points > 0 || (pendingPoints ?? 0) > 0) ? `<section class="card"><h2>Архив начислений</h2>

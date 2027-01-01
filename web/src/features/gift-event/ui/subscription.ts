@@ -4,10 +4,10 @@ function describe(info: Subscription) {
   switch (info.status) {
     case 'disabled': return 'Проверка подписки сейчас недоступна.';
     case 'unavailable': return 'Не удалось проверить подписку.';
-    case 'missing': return 'Подписка для этого аккаунта не найдена.';
-    case 'inactive': return 'Подписка неактивна';
+    case 'missing': return 'VPN-подписки нет. Можно играть и сохранять заявки на дни даже без пробного периода.';
+    case 'inactive': return 'VPN-подписка неактивна. Можно играть и сохранять заявки на дни.';
     case 'active': {
-      if (info.trial) return 'Пробный период';
+      if (info.trial) return 'Пробный период активен. Для переноса дней нужна платная подписка.';
       if (!info.expiresAt) return 'Подписка активна';
       const date = new Date(info.expiresAt).toLocaleDateString('ru-RU', {
         day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Moscow',

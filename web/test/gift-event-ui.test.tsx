@@ -204,23 +204,48 @@ describe("gift event screen lifecycle", () => {
     vi.useFakeTimers();
     const adapter = fakeAdapter({ bootstrap: vi.fn().mockResolvedValue({
       ...bootstrap, earnedDays: 9, pendingDays: 3,
+      subscription: { status: "active", trial: false, expiresAt: null },
       config: { ...bootstrap.config, today: "2027-01-01", startDate: "2027-01-01", drawAt: "2027-01-12T20:00:00+03:00" },
     }) });
     const { root } = mount(adapter);
     await flush();
-    expect(root.textContent).toContain("1000 на шкале — +3 дня");
-    expect(root.textContent).toContain("после подтверждения администратором");
+    expect(root.textContent).toContain("1000 на шкале — заявка на +3 дня");
+    expect(root.textContent).toContain("только на активную платную подписку после подтверждения заявки");
     expect(root.textContent).not.toMatch(/трениров/i);
     buttonByText(root, "Профиль").click();
     await flush();
-    expect(root.textContent).toContain("Дней к подписке9");
-    expect(root.textContent).toContain("На подтверждении3");
+    expect(root.textContent).toContain("Заработано дней9");
+    expect(root.textContent).toContain("Ожидают переноса3");
     expect(root.textContent).toContain("тебе +50");
     expect(root.textContent).toContain("другу +20");
     expect(root.textContent).toContain("200 раз");
     expect(root.textContent).not.toMatch(/трениров/i);
     buttonByText(root, "Пригласить друга").click();
     expect(adapter.share).toHaveBeenCalledWith(expect.stringContaining("турниру"), bootstrap.config.inviteUrl);
+  });
+
+  it.each([
+    [{ status: "active", trial: true, expiresAt: null }, "Пробный период активен"],
+    [{ status: "missing" }, "VPN-подписки нет"],
+  ] as const)("allows play and a pending request without a paid VPN plan: %j", async (subscription, statusText) => {
+    vi.useFakeTimers();
+    const adapter = fakeAdapter({
+      bootstrap: vi.fn().mockResolvedValue({ ...bootstrap, subscription, earnedDays: 3, pendingDays: 3 }),
+      subscription: vi.fn().mockResolvedValue(subscription),
+    });
+    const { root } = mount(adapter);
+    await flush();
+    expect(buttonByText(root, "Играть").disabled).toBe(false);
+    expect(root.querySelector<HTMLButtonElement>(".sphere")!.disabled).toBe(false);
+    expect(root.textContent).toContain("Заявка сохранится и без VPN-подписки");
+    expect(root.textContent).toContain("заявка на +3 дня");
+    expect(root.textContent).toContain("Чтобы получить дни, купи подписку");
+    buttonByText(root, "Профиль").click();
+    await flush();
+    expect(root.textContent).toContain(statusText);
+    expect(root.textContent).toContain("Ожидают переноса3");
+    expect(root.textContent).toContain("После одобрения заявки администратор добавит дни к активной платной подписке");
+    expect(root.textContent).toContain("только подписка на канал @d3mvpn");
   });
 
   it("still displays tournament results and winner code after the deadline", async () => {
@@ -544,7 +569,8 @@ describe("gift event screen lifecycle", () => {
     const { root, cleanup } = mount(adapter);
     await flush();
     expect(root.textContent).toContain("Участие");
-    expect(root.textContent).toContain("Подпишись на канал, чтобы участвовать");
+    expect(root.textContent).toContain("Подпишись на канал @d3mvpn");
+    expect(root.textContent).toContain("не нужны ни VPN-подписка, ни пробный период");
     buttonByText(root, "Подписаться на канал").click();
     expect(adapter.openUrl).toHaveBeenCalledWith("https://t.me/d3mvpn");
     buttonByText(root, "Открыть кабинет").click();

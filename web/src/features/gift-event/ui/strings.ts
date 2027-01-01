@@ -1,10 +1,13 @@
+import type { Subscription } from '../types';
+
 export const t = {
   tabs: { hub: 'Главная', rating: 'Рейтинг', gift: 'Призы', profile: 'Профиль' },
   gate: {
-    channel: 'Подпишись на канал, чтобы участвовать',
-    subscription: 'Нужна активная подписка d3mvpn. Пробная не подходит.',
+    channel: 'Подпишись на канал @d3mvpn в Telegram. Для игры не нужны ни VPN-подписка, ни пробный период.',
+    subscription: 'Для игры достаточно подписаться на канал @d3mvpn в Telegram. Проверь подписку на канал и попробуй снова.',
     unavailable: 'Не удалось проверить участие, попробуй позже',
   },
+  transfer: 'Администратор переносит дни только на активную платную подписку после подтверждения заявки.',
   game: 'Подари подарок',
   play: 'Играть',
   replay: 'Играть ещё раз',
@@ -20,6 +23,11 @@ export const t = {
   error: 'Не удалось загрузить данные',
   share: 'Присоединяйся к турниру «Подари подарок» от d3mvpn!',
 };
+
+export function transferNote(info?: Subscription) {
+  if (info?.status === 'active' && !info.trial) return t.transfer;
+  return 'Заявка сохранится и без VPN-подписки. Чтобы получить дни, купи подписку. После одобрения заявки администратор добавит дни к активной платной подписке.';
+}
 
 function plural(n: number, forms: [string, string, string]) {
   const end = n % 10;

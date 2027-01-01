@@ -96,7 +96,8 @@ describe("native /gift-event screen", () => {
     rememberGiftRef("?ref=ABC-x_7");
     const view = await show();
     const shadow = view.querySelector("[data-gift-event-host]")!.shadowRoot!;
-    expect(shadow.textContent).toContain("Пробная не подходит");
+    expect(shadow.textContent).toContain("Для игры достаточно подписаться на канал @d3mvpn");
+    expect(shadow.textContent).not.toMatch(/купи|активируй|пробный период/i);
     expect(api.bootstrap).toHaveBeenCalledWith({ ref: "ABC-x_7" });
     expect(giftRef("")).toBe("ABC-x_7");
     const retry = [...shadow.querySelectorAll("button")].find(b => b.textContent === "Проверить ещё раз")!;

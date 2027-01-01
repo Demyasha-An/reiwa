@@ -1,6 +1,6 @@
 import type { Bootstrap, EventResponse } from '../types';
 import { isTest, streak } from './rewards';
-import { days, scores } from './strings';
+import { days, scores, transferNote } from './strings';
 import { logo } from './logo';
 
 export type Later = (fn: () => void, ms: number) => number;
@@ -44,10 +44,11 @@ export function mountClicker(
     card.querySelector('.count span')!.textContent = done ? 'Готово' : 'Нажимай на шар';
     card.querySelector('.count b')!.textContent = `${total} / ${goal}`;
     card.querySelector('progress')!.value = total;
+    const progress = done ? 'Цель выполнена. Заявка сохранена в профиле.'
+      : `${goal} на шкале — заявка на +${days(reward)} раз в сутки по МСК. Незавершённый прогресс сохраняется.`;
     note.textContent = !data.config.campaignActive ? 'Нажатия сейчас недоступны.'
       : test ? 'Тренировка: дни не начисляются, прогресс в турнир не переносится.'
-      : done ? 'Цель выполнена. Статус подтверждения дней — в профиле.'
-      : `${goal} на шкале — +${days(reward)} к подписке после подтверждения администратором. Раз в сутки по МСК. Незавершённый прогресс сохраняется.`;
+      : `${progress} ${transferNote(data.subscription)}`;
     const now = streak(data.state, data.config.today);
     const reached = Math.min(now.days, 3);
     line.style.setProperty('--fill', String(reached > 1 ? (reached - 1) / 2 : 0));
