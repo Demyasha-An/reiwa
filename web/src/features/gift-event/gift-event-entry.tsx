@@ -1,10 +1,9 @@
 import { useId } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { ChevronRight, Gift } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { giftEventStatusQueryOptions, isGiftEventEnabled } from "./queries";
+import { useGiftEventAvailable } from "./queries";
 
 /**
  * The Profile/Settings row for the seasonal gift event.
@@ -26,8 +25,8 @@ export function GiftEventEntry({
 }) {
   const { t } = useTranslation();
   const id = useId();
-  const status = useQuery(giftEventStatusQueryOptions(enabled));
-  if (!isGiftEventEnabled(status.data)) return null;
+  const available = useGiftEventAvailable(enabled);
+  if (!available) return null;
 
   return (
     <section aria-labelledby={id}>

@@ -100,6 +100,8 @@ export function SideNav() {
                   "relative z-10 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors duration-200 select-none",
                   isActive
                     ? "text-(--brand-primary-fg)"
+                    : tab.featured
+                    ? "bg-(--brand-ink)/12 font-semibold text-(--brand-ink-text) hover:bg-(--brand-ink)/20"
                     : "text-[var(--brand-muted-foreground)] hover:bg-[var(--color-surface-high)] hover:text-[var(--brand-foreground)]",
                 )}
               >
@@ -111,7 +113,7 @@ export function SideNav() {
                     transition={{ type: "spring", stiffness: 380, damping: 30 }}
                   />
                 )}
-                <Icon className="size-5 shrink-0" strokeWidth={isActive ? 2.25 : 1.75} />
+                <Icon className="size-5 shrink-0" strokeWidth={isActive || tab.featured ? 2.25 : 1.75} />
                 <span className="truncate">{tab.label}</span>
                 {(tab.badge ?? 0) > 0 && (
                   <span className="ml-auto inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-bold text-white">

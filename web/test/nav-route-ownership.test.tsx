@@ -44,6 +44,11 @@ const state = vi.hoisted(() => ({
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
+vi.mock("@/hooks/use-session", () => ({ useSession: () => ({ session: null }) }));
+vi.mock("@/features/gift-event/queries", () => ({
+  GIFT_EVENT_ROUTE: "/gift-event",
+  useGiftEventAvailable: () => false,
+}));
 vi.mock("@/hooks/use-partner-status", () => ({
   usePartnerStatus: (enabled: boolean) => {
     state.readPartner(enabled);

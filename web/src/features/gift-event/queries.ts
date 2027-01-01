@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import { getGiftEventStatus } from "@/lib/api-client/gift-event";
 
 export const GIFT_EVENT_ROUTE = "/gift-event";
@@ -22,4 +22,10 @@ export function giftEventStatusQueryOptions(enabled = true) {
 
 export function isGiftEventEnabled(status: { enabled?: unknown } | null | undefined): boolean {
   return status?.enabled === true;
+}
+
+/** A disabled observer or a failed refetch may still carry an old positive result. */
+export function useGiftEventAvailable(enabled: boolean) {
+  const status = useQuery(giftEventStatusQueryOptions(enabled));
+  return enabled && status.isSuccess && isGiftEventEnabled(status.data);
 }

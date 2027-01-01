@@ -131,6 +131,8 @@ export function BottomNav() {
                     "relative z-10 flex w-full flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 font-medium transition-colors duration-200 select-none",
                     isActive
                       ? "text-(--brand-primary-fg)"
+                      : tab.featured
+                      ? "bg-(--brand-ink)/12 font-semibold text-(--brand-ink-text) hover:bg-(--brand-ink)/20"
                       : "text-[var(--brand-muted-foreground)] hover:text-[var(--brand-foreground)]",
                   )}
                   style={{ minHeight: `${BOTTOM_NAV_ITEM_HEIGHT_PX}px` }}
@@ -151,7 +153,7 @@ export function BottomNav() {
                   <span className="relative">
                     <Icon
                       className="size-5 shrink-0"
-                      strokeWidth={isActive ? 2.25 : 1.75}
+                      strokeWidth={isActive || tab.featured ? 2.25 : 1.75}
                     />
                     {badge > 0 && (
                       <span
@@ -215,7 +217,8 @@ function DynamicPill({ tabs, activeTo, gap, collapsed }: {
   const space = gapPx + "px";
   const duration = reduced || !widths.length ? "0s" : mode === "soft" ? "160ms" : mode === "expressive" ? "300ms" : "240ms";
   const timing = duration + " cubic-bezier(.22,.75,.22,1)";
-  // Don't clip half a translated word when a five-tab dock has no label room.
+  // Up to five configured tabs plus the seasonal shortcut. Keep icons
+  // visible rather than clipping part of the active label on narrow phones.
   const labelFits = !available || (widths[index] ?? 0) <= extra - gapPx * count;
   const width = (i: number) => i === index && !collapsed && labelFits
     ? 44 + (widths[i] ?? 0) : 44;
@@ -257,11 +260,13 @@ function DynamicPill({ tabs, activeTo, gap, collapsed }: {
                 className={cn(
                   "relative isolate flex h-11 min-w-11 items-center justify-center rounded-[var(--radius-pill)] font-semibold select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--brand-ink)",
                   "w-full px-3 motion-safe:transition-colors",
-                  active ? "text-(--brand-primary-fg)" : "text-[color:var(--brand-muted-foreground)] hover:text-[color:var(--brand-foreground)]",
+                  active ? "text-(--brand-primary-fg)" : tab.featured
+                    ? "bg-(--brand-ink)/12 text-(--brand-ink-text) hover:bg-(--brand-ink)/20"
+                    : "text-[color:var(--brand-muted-foreground)] hover:text-[color:var(--brand-foreground)]",
                 )}
               >
                 <span className="relative inline-flex shrink-0" aria-hidden>
-                  <Icon className="size-5" strokeWidth={active ? 2.2 : 1.75} />
+                  <Icon className="size-5" strokeWidth={active || tab.featured ? 2.2 : 1.75} />
                   {badge > 0 && (
                     <span className={cn(
                       "absolute -top-2 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[9px] font-bold leading-none text-black ring-2 ring-[var(--color-surface-high)]",

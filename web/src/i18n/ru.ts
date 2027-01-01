@@ -1477,6 +1477,7 @@ export const ru = {
     settings: 'Профиль',
   },
   bottomNav: {
+    giftEvent: 'Игра',
     subscriptions: 'Подписки',
     referral: 'Реферал',
     partner: 'Партнёр',

@@ -2,6 +2,7 @@ import { useMemo, type ComponentType, type SVGProps } from "react";
 import {
   Activity,
   CircleHelp,
+  Gift,
   Handshake,
   LifeBuoy,
   MonitorSmartphone,
@@ -13,6 +14,8 @@ import {
 import { useTranslation } from "react-i18next";
 
 import { usePartnerStatus } from "@/hooks/use-partner-status";
+import { useSession } from "@/hooks/use-session";
+import { GIFT_EVENT_ROUTE, useGiftEventAvailable } from "@/features/gift-event/queries";
 import { useSupportUnread } from "@/hooks/use-support-unread";
 import { ProfileNavIcon } from "@/components/layout/profile-avatar";
 import { useBranding } from "@/lib/branding-provider";
@@ -32,6 +35,7 @@ export interface NavTab {
   readonly matchPrefix: readonly string[];
   /** Optional unread-count badge (e.g. support replies on the Support tab). */
   readonly badge?: number;
+  readonly featured?: boolean;
 }
 
 /**
@@ -46,6 +50,8 @@ export interface NavTab {
 export function useNavTabs(): readonly NavTab[] {
   const { t } = useTranslation();
   const { branding } = useBranding();
+  const { session, error } = useSession();
+  const showGift = useGiftEventAvailable(Boolean(session?.id && !session.isBlocked && !error));
   const items = useMemo(
     () => normalizeNavItems(branding.navItems?.length ? branding.navItems : DEFAULT_NAV),
     [branding.navItems],
@@ -177,8 +183,20 @@ export function useNavTabs(): readonly NavTab[] {
     // Guarantee essentials are present even if the config omitted them.
     if (!seen.has("subscriptions")) tabs.unshift(registry.subscriptions);
     if (!seen.has("settings")) tabs.push(registry.settings);
+    // Seasonal shortcut, not a persisted branding destination. Keep the
+    // operator's full selection and ordering, including a moved Profile.
+    if (showGift) {
+      tabs.splice(tabs.indexOf(registry.settings), 0, {
+        to: GIFT_EVENT_ROUTE,
+        icon: Gift,
+        label: t("bottomNav.giftEvent"),
+        testId: "tab-gift-event",
+        matchPrefix: [GIFT_EVENT_ROUTE],
+        featured: true,
+      });
+    }
     return tabs;
-  }, [partner.isActive, t, items, supportUnread]);
+  }, [partner.isActive, t, items, supportUnread, showGift]);
 }
 
 /**

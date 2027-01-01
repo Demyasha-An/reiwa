@@ -1444,6 +1444,7 @@ export const en: RuDict = {
     settings: 'Profile',
   },
   bottomNav: {
+    giftEvent: 'Game',
     subscriptions: 'Subscriptions',
     referral: 'Referral',
     partner: 'Partner',
