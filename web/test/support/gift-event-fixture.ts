@@ -13,7 +13,7 @@ export const giftEventContent: Content = {
     { id: "place-3", places: [3, 3], count: 1, title: "Месяц расширенной подписки", description: "Один месяц расширенной подписки.", icon: "🥉", benefit: { type: "subscription", months: 1 } },
     { id: "places-4-6", places: [4, 6], count: 3, title: "15 дней к подписке", description: "Промокод на 15 дней к действующей подписке.", icon: "🎁", benefit: { type: "days", value: 15 } },
     { id: "places-7-10", places: [7, 10], count: 4, title: "7 дней к подписке", description: "Промокод на 7 дней к действующей подписке.", icon: "🎄", benefit: { type: "days", value: 7 } },
-    { id: "places-11-20", places: [11, 20], count: 10, title: "Скидка 30% на продление", description: "Промокод на скидку 30% при продлении подписки.", icon: "🎟️", benefit: { type: "discount", percent: 30 } },
+    { id: "places-11-20", places: [11, 20], count: 10, title: "Скидка 40% на продление", description: "Промокод на скидку 40% при продлении подписки.", icon: "🎟️", benefit: { type: "discount", percent: 40 } },
   ],
 };
 
@@ -37,10 +37,11 @@ export const giftEventBootstrap: Bootstrap = {
     drawAt: "2027-01-10T18:00:00.000Z",
     startDate: "2026-12-20",
     campaignActive: true,
+    trainingOnly: false,
     openAccess: false,
-    cabinetUrl: "https://cabinet.example",
-    channelUrl: "https://t.me/channel",
-    inviteUrl: "https://example.test/invite",
+    cabinetUrl: "/dashboard",
+    channelUrl: "https://t.me/d3mvpn",
+    inviteUrl: "https://reiwa.d3mshop.site/gift-event?ref=friend_1",
   },
 };
 

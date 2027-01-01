@@ -21,6 +21,7 @@ import type {
   Subscription,
 } from "@/features/gift-event/types";
 import { apiClient } from "./transport.js";
+import { CABINET, CHANNEL, validGiftRef } from "@/features/gift-event/links";
 
 export interface GiftEventStatus {
   enabled: boolean;
@@ -46,18 +47,16 @@ export class GiftEventRequestError extends Error {
     status: number,
     code: string,
     reason?: unknown,
-    channelUrl?: unknown,
-    cabinetUrl?: unknown,
   ) {
     super(code);
     this.name = "GiftEventRequestError";
     this.status = status;
     this.code = code;
-    if (reason === "channel" || reason === "subscription" || reason === "unavailable") {
-      this.reason = reason;
+    if (code === "not_eligible") {
+      this.reason = reason === "channel" || reason === "subscription" ? reason : "unavailable";
+      this.channelUrl = CHANNEL;
+      this.cabinetUrl = CABINET;
     }
-    if (typeof channelUrl === "string") this.channelUrl = channelUrl;
-    if (typeof cabinetUrl === "string") this.cabinetUrl = cabinetUrl;
   }
 }
 
@@ -91,8 +90,6 @@ function requestFailure(error: unknown): never {
     response.status,
     code,
     info?.reason,
-    info?.channelUrl,
-    info?.cabinetUrl,
   );
 }
 
@@ -116,8 +113,8 @@ const BASE = "/gift-event";
 export const getGiftEventStatus = (options?: GiftEventRequestOptions): Promise<GiftEventStatus> =>
   read<GiftEventStatus>(`${BASE}/status`, options);
 
-export const getGiftEventBootstrap = (options?: GiftEventRequestOptions): Promise<Bootstrap> =>
-  read<Bootstrap>(`${BASE}/bootstrap`, options);
+export const getGiftEventBootstrap = (options?: GiftEventRequestOptions & { ref?: string }): Promise<Bootstrap> =>
+  read<Bootstrap>(`${BASE}/bootstrap${validGiftRef(options?.ref) ? `?ref=${options.ref}` : ""}`, options);
 
 export const getGiftEventLeaderboard = (
   options?: GiftEventRequestOptions,
@@ -132,12 +129,12 @@ export const getGiftEventSubscription = (
 
 export async function sendGiftEvent(
   event: GameEvent,
-  options?: GiftEventRequestOptions,
+  options?: GiftEventRequestOptions & { live?: true },
 ): Promise<EventResponse> {
   try {
     const { data } = await apiClient.post<EventResponse>(
       `${BASE}/event`,
-      { event: toGiftEventWireEvent(event) },
+      { event: toGiftEventWireEvent(event), ...(options?.live === true ? { live: true } : {}) },
       requestConfig(options),
     );
     return data;

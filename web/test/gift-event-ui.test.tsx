@@ -83,9 +83,9 @@ describe("gift event screen lifecycle", () => {
     expect(adapter.prizes).toHaveBeenCalledTimes(1);
     expect(root.textContent).toContain("Главные призы турнира");
     expect(root.textContent).toContain("Супер подписка на полгода");
-    expect(root.textContent).toContain("только за турнир");
-    expect(root.textContent).toContain("До конца тренировки");
-    expect(root.querySelector(".countdown")?.getAttribute("aria-label")).toBe("Время до конца тренировки");
+    expect(root.textContent).toContain("повторной проверки");
+    expect(root.textContent).not.toMatch(/трениров/i);
+    expect(root.querySelector(".countdown")?.getAttribute("aria-label")).toBe("Время до конца турнира");
     expect(root.querySelector('nav [aria-current="page"]')?.textContent).toContain("Призы");
 
     const back = root.querySelector<HTMLButtonElement>("[data-gift-back]");
@@ -198,6 +198,50 @@ describe("gift event screen lifecycle", () => {
     expect(adapter.send).toHaveBeenCalledTimes(2);
     cleanup();
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("shows real tournament progress, approval and invitations without training copy", async () => {
+    vi.useFakeTimers();
+    const adapter = fakeAdapter({ bootstrap: vi.fn().mockResolvedValue({
+      ...bootstrap, earnedDays: 9, pendingDays: 3,
+      config: { ...bootstrap.config, today: "2027-01-01", startDate: "2027-01-01", drawAt: "2027-01-12T20:00:00+03:00" },
+    }) });
+    const { root } = mount(adapter);
+    await flush();
+    expect(root.textContent).toContain("1000 на шкале — +3 дня");
+    expect(root.textContent).toContain("после подтверждения администратором");
+    expect(root.textContent).not.toMatch(/трениров/i);
+    buttonByText(root, "Профиль").click();
+    await flush();
+    expect(root.textContent).toContain("Дней к подписке9");
+    expect(root.textContent).toContain("На подтверждении3");
+    expect(root.textContent).toContain("тебе +50");
+    expect(root.textContent).toContain("другу +20");
+    expect(root.textContent).toContain("200 раз");
+    expect(root.textContent).not.toMatch(/трениров/i);
+    buttonByText(root, "Пригласить друга").click();
+    expect(adapter.share).toHaveBeenCalledWith(expect.stringContaining("турниру"), bootstrap.config.inviteUrl);
+  });
+
+  it("still displays tournament results and winner code after the deadline", async () => {
+    vi.useFakeTimers();
+    const drawAt = "2026-12-31T12:00:01Z";
+    const adapter = fakeAdapter({
+      bootstrap: vi.fn().mockResolvedValue({ ...bootstrap, config: { ...bootstrap.config, drawAt } }),
+      prizes: vi.fn().mockResolvedValue({ list: content.prizes, drawAt, drawn: true,
+        mine: { place: 1, code: "WINNER-CODE", prizeId: "place-1" } }),
+    });
+    const { root } = mount(adapter);
+    await flush();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(root.textContent).toContain("Турнир завершён");
+    expect(root.querySelector(".sphere")).toBeNull();
+    buttonByText(root, "Призы").click();
+    await flush();
+    expect(root.textContent).toContain("Итоги турнира");
+    expect(root.textContent).not.toMatch(/трениров/i);
+    expect(root.querySelector("input")?.value).toBe("WINNER-CODE");
+    expect(adapter.send).not.toHaveBeenCalled();
   });
 
   it("runs training without subscription checks and labels prizes as tournament-only", async () => {
@@ -318,7 +362,7 @@ describe("gift event screen lifecycle", () => {
     });
     const first = mount(disabled);
     await flush();
-    expect(first.root.textContent).toContain("Тренировка недоступна");
+    expect(first.root.textContent).toContain("Игра недоступна");
     expect(first.root.textContent).toContain("не проводится");
     buttonByText(first.root, "Обновить").click();
     await flush();
@@ -331,7 +375,7 @@ describe("gift event screen lifecycle", () => {
     });
     const second = mount(closed);
     await flush();
-    expect(second.root.textContent).toContain("Тренировка завершена");
+    expect(second.root.textContent).toContain("Игра завершена");
     expect(second.root.textContent).not.toMatch(/итог|розыгрыш|приз/i);
     expect(buttonByText(second.root, "Обновить")).toBeTruthy();
     second.cleanup();
@@ -502,9 +546,9 @@ describe("gift event screen lifecycle", () => {
     expect(root.textContent).toContain("Участие");
     expect(root.textContent).toContain("Подпишись на канал, чтобы участвовать");
     buttonByText(root, "Подписаться на канал").click();
-    expect(adapter.openUrl).toHaveBeenCalledWith("https://t.me/channel");
+    expect(adapter.openUrl).toHaveBeenCalledWith("https://t.me/d3mvpn");
     buttonByText(root, "Открыть кабинет").click();
-    expect(adapter.openUrl).toHaveBeenCalledWith("https://cabinet.example");
+    expect(adapter.openUrl).toHaveBeenCalledWith("/dashboard");
     cleanup();
     expect(vi.getTimerCount()).toBe(0);
   });

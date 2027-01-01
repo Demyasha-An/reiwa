@@ -20,7 +20,7 @@ export interface GameConfig {
   today: string;
   /** Номер дня 1..N; 0 — до старта. */
   day: number;
-  /** ISO-дата, до которой идёт тренировка (ориентир таймера). */
+  /** ISO-дата завершения игры по данным сервера. */
   drawAt: string;
   /** Дата старта кампании, YYYY-MM-DD (МСК). */
   startDate: string;
@@ -78,7 +78,7 @@ export interface Prizes {
 export interface GameAdapter {
   readonly kind: 'reiwa';
   bootstrap(): Promise<Bootstrap>;
-  send(event: GameEvent): Promise<EventResponse>;
+  send(event: GameEvent, displayedConfig?: GameConfig): Promise<EventResponse>;
   leaderboard(): Promise<Leaderboard>;
   prizes(): Promise<Prizes>;
   subscription(): Promise<Subscription>;

@@ -42,7 +42,7 @@ export function upcomingBonus(state: GameState, today: string) {
   return !series.counted && series.days > 0 ? boost(series.days + 1) / 10 : 0;
 }
 
-/** До старта и у суперюзера награды тестовые: дни к подписке не начисляются. */
+/** Only an explicit live bootstrap enables tournament actions. */
 export function isTest(data: Bootstrap) {
-  return data.config.trainingOnly === true || data.config.today < data.config.startDate || data.player.superuser === true;
+  return data.config.trainingOnly !== false;
 }

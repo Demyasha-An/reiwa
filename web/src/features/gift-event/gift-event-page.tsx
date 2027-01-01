@@ -1,5 +1,7 @@
 ﻿import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useLocation } from "react-router";
+import { giftRef } from "./links";
 import { useTranslation } from "react-i18next";
 import { Gift, LoaderCircle, Sparkles } from "lucide-react";
 
@@ -119,6 +121,7 @@ function GiftEventStage({
   regionLabel: string;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const { search } = useLocation();
 
   useEffect(() => {
     const host = hostRef.current;
@@ -134,12 +137,12 @@ function GiftEventStage({
     root.dataset.giftRoot = "";
     shadow.append(style, root);
 
-    const dispose = mountGiftEvent(root, createGiftEventAdapter(), { onBack, backLabel });
+    const dispose = mountGiftEvent(root, createGiftEventAdapter(giftRef(search)), { onBack, backLabel });
     return () => {
       dispose();
       shadow.replaceChildren();
     };
-  }, [onBack, backLabel]);
+  }, [onBack, backLabel, search]);
 
   return (
     <div

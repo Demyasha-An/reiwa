@@ -7,6 +7,7 @@ import {
   sendGiftEvent,
 } from "@/lib/api-client/gift-event";
 import type { GameAdapter } from "./types";
+import { CABINET, CHANNEL, consumeGiftRef, safeInvite } from "./links";
 
 const SHARE_TITLE = "Подари подарок";
 
@@ -40,15 +41,40 @@ async function copyText(text: string): Promise<boolean> {
  * the cabinet's cookie session; there is no token in storage, no Telegram
  * initData and no dev identity.
  */
-export function createGiftEventAdapter(): GameAdapter {
+export function createGiftEventAdapter(ref?: string): GameAdapter {
+  let live = false;
   return {
     kind: "reiwa",
-    bootstrap: () => getGiftEventBootstrap(),
-    send: (event) => sendGiftEvent(event),
+    async bootstrap() {
+      const data = await getGiftEventBootstrap(ref ? { ref } : undefined);
+      live = data.config.trainingOnly === false;
+      if (ref) {
+        consumeGiftRef(ref);
+        ref = undefined;
+      }
+      return {
+        ...data,
+        config: {
+          ...data.config,
+          channelUrl: CHANNEL,
+          cabinetUrl: CABINET,
+          inviteUrl: safeInvite(data.config.inviteUrl),
+        },
+      };
+    },
+    send(event, displayedConfig) {
+      // A detached profile can finish loading a newer mode. Never promote
+      // actions from a still-visible practice screen to tournament writes.
+      if (displayedConfig && live !== (displayedConfig.trainingOnly === false)) {
+        return Promise.reject(new Error("mode_changed"));
+      }
+      return live ? sendGiftEvent(event, { live: true }) : sendGiftEvent(event);
+    },
     leaderboard: () => getGiftEventLeaderboard(),
     prizes: () => getGiftEventPrizes(),
     subscription: () => getGiftEventSubscription(),
     share(text, url) {
+      if (!live || !safeInvite(url)) return;
       const share = (navigator as Navigator & {
         share?: (data: { title: string; text: string; url: string }) => Promise<void>;
       }).share;
@@ -59,7 +85,8 @@ export function createGiftEventAdapter(): GameAdapter {
       void copyText(`${text} ${url}`);
     },
     openUrl(url) {
-      if (url) openExternalUrl(url);
+      if (url === CHANNEL) openExternalUrl(CHANNEL);
+      if (url === CABINET) window.location.assign(CABINET);
     },
   };
 }

@@ -46,8 +46,8 @@ export function mountClicker(
     card.querySelector('progress')!.value = total;
     note.textContent = !data.config.campaignActive ? 'Нажатия сейчас недоступны.'
       : test ? 'Тренировка: дни не начисляются, прогресс в турнир не переносится.'
-      : done ? 'Цель на сегодня выполнена. Статус награды — в профиле.'
-      : `Заполни шкалу до ${goal} — +${days(reward)} к подписке раз в сутки.`;
+      : done ? 'Цель выполнена. Статус подтверждения дней — в профиле.'
+      : `${goal} на шкале — +${days(reward)} к подписке после подтверждения администратором. Раз в сутки по МСК. Незавершённый прогресс сохраняется.`;
     const now = streak(data.state, data.config.today);
     const reached = Math.min(now.days, 3);
     line.style.setProperty('--fill', String(reached > 1 ? (reached - 1) / 2 : 0));
@@ -78,7 +78,7 @@ export function mountClicker(
       const float = document.createElement('strong');
       // В тестовом режиме дни не начисляются, поэтому показываем только шаг прогресса.
       float.textContent = result.ratingGained > 0 ? `+${scores(result.ratingGained)}`
-        : result.tapperDone && !test ? `+${days(result.daysGained)}` : doubled ? '+2' : '+1';
+        : result.tapperDone && !test ? 'Готово' : doubled ? '+2' : '+1';
       float.style.left = `${35 + Math.random() * 30}%`;
       sphere.append(float);
       later(() => float.remove(), 600);

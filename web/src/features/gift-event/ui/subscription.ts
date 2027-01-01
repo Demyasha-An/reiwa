@@ -26,7 +26,7 @@ export function mountSubscription(body: HTMLElement, cabinetUrl: string, adapter
   status.setAttribute('role', 'status');
   status.textContent = 'Проверяем подписку…';
   card.append(title, status);
-  if (cabinetUrl.startsWith('https://')) {
+  if (cabinetUrl === '/dashboard') {
     const link = document.createElement('button');
     link.type = 'button';
     link.className = 'secondary wide';

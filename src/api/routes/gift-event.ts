@@ -29,7 +29,8 @@ export const giftEventInput = z.discriminatedUnion("type", [
   }),
   z.strictObject({ type: z.literal("roundFinish"), seed }),
 ]);
-export const giftEventBody = z.strictObject({ event: giftEventInput });
+export const giftEventBody = z.strictObject({ event: giftEventInput, live: z.literal(true).optional() });
+const referral = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 
 function businessError(value: unknown): string | null {
   if (typeof value === "object" && value !== null && "error" in value) {
@@ -88,7 +89,7 @@ export function createGiftEventRouter(deps: {
     req: AuthRequest,
     res: Response,
     action: GiftEventAction,
-    event?: unknown,
+    payload: { event?: unknown; live?: true; ref?: string } = {},
   ): Promise<void> {
     res.set("Cache-Control", "private, no-store");
     const resolved = await resolveAccountId(req);
@@ -112,9 +113,24 @@ export function createGiftEventRouter(deps: {
       const result = await adminClient.giftEvent.call({
         accountId: resolved.accountId,
         action,
-        ...(event === undefined ? {} : { event }),
+        ...payload,
       });
       const error = businessError(result);
+      if (error === "not_eligible") {
+        // Eligibility is an entry gate, not the global visibility switch.
+        if (action === "status") {
+          res.json({ enabled: true });
+          return;
+        }
+        const { reason } = result as { reason?: unknown };
+        res.status(403).json({
+          error,
+          reason: reason === "channel" || reason === "subscription" ? reason : "unavailable",
+          channelUrl: "https://t.me/d3mvpn",
+          cabinetUrl: "/dashboard",
+        });
+        return;
+      }
       if (error !== null) {
         res.status(400).json({ error });
         return;
@@ -138,8 +154,12 @@ export function createGiftEventRouter(deps: {
   // Fixed paths only — no ids, no catch-all.
   router.get("/gift-event/status", requireSession, (req: AuthRequest, res) =>
     handle(req, res, "status"));
-  router.get("/gift-event/bootstrap", requireSession, (req: AuthRequest, res) =>
-    handle(req, res, "bootstrap"));
+  router.get("/gift-event/bootstrap", requireSession, (req: AuthRequest, res) => {
+    if (req.query.ref === undefined) return handle(req, res, "bootstrap");
+    const ref = referral.safeParse(req.query.ref);
+    if (!ref.success) return res.status(400).json({ error: "invalid_ref" });
+    return handle(req, res, "bootstrap", { ref: ref.data });
+  });
   router.get("/gift-event/leaderboard", requireSession, (req: AuthRequest, res) =>
     handle(req, res, "leaderboard"));
   router.get("/gift-event/prizes", requireSession, (req: AuthRequest, res) =>
@@ -154,7 +174,10 @@ export function createGiftEventRouter(deps: {
       res.status(400).json({ error: "invalid_event" });
       return;
     }
-    return handle(req, res, "event", parsed.data.event);
+    return handle(req, res, "event", {
+      event: parsed.data.event,
+      ...(parsed.data.live ? { live: true } : {}),
+    });
   });
 
   return router;

@@ -20,6 +20,8 @@ export interface GiftEventRequest {
   readonly accountId: string;
   readonly action: GiftEventAction;
   readonly event?: unknown;
+  readonly ref?: string;
+  readonly live?: true;
 }
 
 export class GiftEventNamespace {
@@ -30,7 +32,11 @@ export class GiftEventNamespace {
       accountId: input.accountId,
       action: input.action,
     };
-    if (input.event !== undefined) body.event = input.event;
+    if (input.action === 'bootstrap' && input.ref !== undefined) body.ref = input.ref;
+    if (input.action === 'event') {
+      body.event = input.event;
+      if (input.live === true) body.live = true;
+    }
     return this.transport.request('POST', '/api/internal/gift-event', body);
   }
 }

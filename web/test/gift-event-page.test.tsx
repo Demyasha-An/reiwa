@@ -28,6 +28,8 @@ vi.mock("@/lib/api-client/gift-event", async (importOriginal) => ({
 }));
 
 import GiftEventPage from "@/features/gift-event/gift-event-page";
+import { createGiftEventAdapter } from "@/features/gift-event/adapter";
+import { giftRef, rememberGiftRef, safeInvite } from "@/features/gift-event/links";
 import { giftEventBootstrap, giftEventResult, giftEventState } from "./support/gift-event-fixture";
 
 let root: Root | null = null;
@@ -75,6 +77,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  sessionStorage.removeItem("gift-event:pending-ref");
   if (root) act(() => root!.unmount());
   container?.remove();
   client?.clear();
@@ -87,6 +90,49 @@ afterEach(() => {
 });
 
 describe("native /gift-event screen", () => {
+  it("reuses the invite across the eligibility gate, then consumes it after bootstrap", async () => {
+    api.status.mockResolvedValue({ enabled: true });
+    api.bootstrap.mockRejectedValueOnce({ code: "not_eligible", reason: "subscription" });
+    rememberGiftRef("?ref=ABC-x_7");
+    const view = await show();
+    const shadow = view.querySelector("[data-gift-event-host]")!.shadowRoot!;
+    expect(shadow.textContent).toContain("Пробная не подходит");
+    expect(api.bootstrap).toHaveBeenCalledWith({ ref: "ABC-x_7" });
+    expect(giftRef("")).toBe("ABC-x_7");
+    const retry = [...shadow.querySelectorAll("button")].find(b => b.textContent === "Проверить ещё раз")!;
+    act(() => retry.click());
+    await settle();
+    expect(api.bootstrap).toHaveBeenLastCalledWith({ ref: "ABC-x_7" });
+    expect(giftRef("")).toBeUndefined();
+  });
+
+  it("only sends live after an explicit tournament bootstrap and pins invitation URLs", async () => {
+    const adapter = createGiftEventAdapter();
+    const tap = { type: "tap", date: "2027-01-01", now: 1 } as const;
+    const training = { ...giftEventBootstrap.config, trainingOnly: true, inviteUrl: "https://evil.invalid/?ref=x" };
+    api.bootstrap.mockResolvedValueOnce({ ...giftEventBootstrap, config: training });
+    await adapter.send(tap);
+    expect(api.send).toHaveBeenLastCalledWith(tap);
+    expect((await adapter.bootstrap()).config.inviteUrl).toBe("");
+    await adapter.send(tap);
+    expect(api.send).toHaveBeenLastCalledWith(tap);
+    const live = await adapter.bootstrap();
+    expect(live.config.inviteUrl).toBe(giftEventBootstrap.config.inviteUrl);
+    await expect(adapter.send(tap, training)).rejects.toThrow("mode_changed");
+    await adapter.send(tap);
+    expect(api.send).toHaveBeenLastCalledWith(tap, { live: true });
+    expect(api.send).toHaveBeenCalledTimes(3);
+    expect(safeInvite(`${live.config.inviteUrl}&extra=1`)).toBe("");
+    expect(giftRef("?ref=abc&ref=def")).toBeUndefined();
+    expect(giftRef("?ref=abc%2Fdef")).toBeUndefined();
+  });
+
+  it("passes the original link ref to the first bootstrap", async () => {
+    api.status.mockResolvedValue({ enabled: true });
+    await show("/gift-event?ref=friend_22");
+    expect(api.bootstrap).toHaveBeenCalledWith({ ref: "friend_22" });
+  });
+
   it("does not show the game when the status switch is off", async () => {
     api.status.mockResolvedValue({ enabled: false });
     const view = await show();

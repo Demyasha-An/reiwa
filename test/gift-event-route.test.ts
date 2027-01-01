@@ -145,6 +145,8 @@ describe("gift-event namespace transport", () => {
     } as never);
     await namespace.call({ accountId: USER, action: "status" });
     await namespace.call({ accountId: USER, action: "event", event: { type: "tap" } });
+    await namespace.call({ accountId: USER, action: "bootstrap", ref: "a_1-X" });
+    await namespace.call({ accountId: USER, action: "event", event: { type: "tap" }, live: true });
     expect(requests).toEqual([
       {
         method: "POST",
@@ -156,11 +158,40 @@ describe("gift-event namespace transport", () => {
         path: "/api/internal/gift-event",
         body: { accountId: USER, action: "event", event: { type: "tap" } },
       },
+      { method: "POST", path: "/api/internal/gift-event", body: { accountId: USER, action: "bootstrap", ref: "a_1-X" } },
+      { method: "POST", path: "/api/internal/gift-event", body: { accountId: USER, action: "event", event: { type: "tap" }, live: true } },
     ]);
   });
 });
 
 describe("gift-event GET routes", () => {
+  it("only sends a validated referral to bootstrap, never a caller-supplied identity", async () => {
+    const { adminClient, calls } = fakeAdmin();
+    const app = makeApp(adminClient);
+    for (const invalid of ["", "a&ref=b", "a%20b", "abc%2Fdef", "a".repeat(65)]) {
+      expect((await call(app, "GET", `/api/v1/gift-event/bootstrap?ref=${invalid}`)).status).toBe(400);
+    }
+    await call(app, "GET", "/api/v1/gift-event/bootstrap?ref=a_1-X&accountId=other&live=true");
+    await call(app, "GET", "/api/v1/gift-event/status?ref=a_1-X");
+    expect(calls).toEqual([
+      { accountId: USER, action: "bootstrap", ref: "a_1-X" },
+      { accountId: USER, action: "status" },
+    ]);
+  });
+
+  it.each(["channel", "subscription", "unavailable", "unknown"])("keeps the game visible and pins eligibility links: %s", async reason => {
+    const { adminClient } = fakeAdmin(async () => ({
+      error: "not_eligible", reason, channelUrl: "https://evil.invalid", cabinetUrl: "//evil.invalid",
+    }));
+    const app = makeApp(adminClient);
+    expect((await call(app, "GET", "/api/v1/gift-event/status")).body).toEqual({ enabled: true });
+    const reply = await call(app, "GET", "/api/v1/gift-event/bootstrap");
+    expect(reply.status).toBe(403);
+    expect(reply.body).toEqual({
+      error: "not_eligible", reason: reason === "unknown" ? "unavailable" : reason,
+      channelUrl: "https://t.me/d3mvpn", cabinetUrl: "/dashboard",
+    });
+  });
   for (const [path, action] of GET_ACTIONS) {
     it(`GET /gift-event/${path} relays ${action} from the session identity, no-store`, async () => {
       const { adminClient, calls } = fakeAdmin(async (request) =>
@@ -235,6 +266,21 @@ describe("gift-event GET routes", () => {
 });
 
 describe("gift-event POST /gift-event/event", () => {
+  it("forwards the live marker only at envelope level and never adds it to old requests", async () => {
+    const { adminClient, calls } = fakeAdmin();
+    const app = makeApp(adminClient);
+    const event = { type: "tap" };
+    const path = "/api/v1/gift-event/event";
+    await call(app, "POST", path, { event, live: true });
+    await call(app, "POST", path, { event });
+    for (const body of [{ event: { ...event, live: true } }, { event, live: "true" }, { event, ref: "abc" }]) {
+      expect((await call(app, "POST", path, body)).status).toBe(400);
+    }
+    expect(calls).toEqual([
+      { accountId: USER, action: "event", event, live: true },
+      { accountId: USER, action: "event", event },
+    ]);
+  });
   it("forwards the exact client event for the session account", async () => {
     const { adminClient, calls } = fakeAdmin(async () => ({ state: {}, result: {} }));
     const throwEvent = { type: "throw", seed: 7, time: 1.5, x: 0.25, y: 0.75 };

@@ -18,7 +18,7 @@ export const t = {
   limit: 'Новые попытки завтра',
   retry: 'Повторить',
   error: 'Не удалось загрузить данные',
-  share: 'Присоединяйся к новогодней тренировке «Подари подарок» от d3mvpn!',
+  share: 'Присоединяйся к турниру «Подари подарок» от d3mvpn!',
 };
 
 function plural(n: number, forms: [string, string, string]) {

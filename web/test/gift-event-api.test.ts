@@ -32,6 +32,15 @@ const prizes = {
 } as Prizes;
 
 describe("gift event API client", () => {
+  it("adds a validated ref only to bootstrap and live only to the POST envelope", async () => {
+    const get = vi.spyOn(apiClient, "get").mockResolvedValue({ data: bootstrap } as never);
+    await getGiftEventBootstrap({ ref: "x_5-Y" });
+    await getGiftEventBootstrap({ ref: "a&accountId=b" });
+    expect(get.mock.calls.map(([url]) => url)).toEqual(["/gift-event/bootstrap?ref=x_5-Y", "/gift-event/bootstrap"]);
+    const post = vi.spyOn(apiClient, "post").mockResolvedValue({ data: {} } as never);
+    await sendGiftEvent({ type: "tap", date: "2027-01-01", now: 1 }, { live: true });
+    expect(post.mock.calls[0][1]).toEqual({ event: { type: "tap" }, live: true });
+  });
   it("uses the shared Reiwa session transport for every game endpoint", async () => {
     const get = vi.spyOn(apiClient, "get").mockResolvedValue({ data: { enabled: true } } as never);
 
@@ -160,8 +169,8 @@ describe("gift event API client", () => {
       status: 403,
       code: "not_eligible",
       reason: "channel",
-      channelUrl: "https://t.me/channel",
-      cabinetUrl: "https://cabinet.example",
+      channelUrl: "https://t.me/d3mvpn",
+      cabinetUrl: "/dashboard",
     });
   });
 

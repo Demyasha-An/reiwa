@@ -248,6 +248,15 @@ describe("StealthLayout carries the deep-link destination into the credential ga
     expect(redirects).toEqual(["/change-password?next=%2Frenew"]);
   });
 
+  it("preserves a game invite across the unauthenticated bootstrap hand-off", () => {
+    sessionState.session = null;
+    location.pathname = "/gift-event";
+    location.search = "?ref=A_b-123";
+    mount(<StealthLayout />);
+    expect(redirects).toEqual(["/bootstrap?next=%2Fgift-event%3Fref%3DA_b-123"]);
+    expect(sessionStorage.getItem("gift-event:pending-ref")).toBe("A_b-123");
+  });
+
   it("still attaches it to the cookieless bootstrap redirect", () => {
     sessionState.session = null;
 

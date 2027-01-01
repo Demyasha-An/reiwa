@@ -42,6 +42,7 @@ import { platformPolicyQueryOptions } from "@/lib/platform-policy-query";
 import { ensurePushSubscription } from "@/lib/push";
 import { isPushResyncFresh, pushResyncAccountKey, rememberPushResync } from "@/lib/push-resync-marker";
 import { nextDestinationQuery } from "@/lib/next-destination";
+import { rememberGiftRef } from "@/features/gift-event/links";
 import { connectHelpReturnPath } from "@/features/dashboard/connect-help";
 import { useServiceWorkerNavigate } from "@/lib/sw-navigate";
 import { readTelegramLaunchInitData } from "@/lib/telegram-launch-params";
@@ -169,6 +170,9 @@ export default function StealthLayout() {
   // second navigation bar underneath it. The route stays protected and keeps
   // the same shell (session, gates, realtime, error boundary).
   const immersiveGame = /^\/gift-event\/?$/.test(location.pathname);
+  useEffect(() => {
+    if (immersiveGame) rememberGiftRef(location.search);
+  }, [immersiveGame, location.search]);
   /**
    * The ground the current route asked the shell to paint, or nothing.
    *
