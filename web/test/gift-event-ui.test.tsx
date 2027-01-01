@@ -33,9 +33,10 @@ const flush = async (rounds = 8) => {
   for (let i = 0; i < rounds; i++) await Promise.resolve();
 };
 
-let cleanups: Array<() => void> = [];
+const cleanups: Array<() => void> = [];
 
 function mount(adapter: GameAdapter) {
+  vi.setSystemTime(new Date("2026-12-31T12:00:00Z"));
   const host = document.createElement("div");
   document.body.append(host);
   const shadow = host.attachShadow({ mode: "open" });
@@ -89,11 +90,12 @@ describe("gift event screen lifecycle", () => {
 
     const back = root.querySelector<HTMLButtonElement>("[data-gift-back]");
     expect(back?.getAttribute("aria-label")).toBe("Назад");
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
     back!.click();
     expect(onBack).toHaveBeenCalledTimes(1);
 
     // The countdown interval belongs to the screen and goes away with it.
-    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    expect(vi.getTimerCount()).toBe(0);
     cleanup();
     expect(vi.getTimerCount()).toBe(0);
     expect(root.innerHTML).toBe("");
@@ -329,9 +331,86 @@ describe("gift event screen lifecycle", () => {
     });
     const second = mount(closed);
     await flush();
-    expect(second.root.textContent).toContain("Розыгрыш завершён");
+    expect(second.root.textContent).toContain("Тренировка завершена");
+    expect(second.root.textContent).not.toMatch(/итог|розыгрыш|приз/i);
     expect(buttonByText(second.root, "Обновить")).toBeTruthy();
     second.cleanup();
+  });
+
+  it("keeps a closed training read-only even with stale active bootstrap", async () => {
+    vi.useFakeTimers();
+    const adapter = fakeAdapter({
+      bootstrap: vi.fn().mockResolvedValue(giftEventTrainingBootstrap),
+      send: vi.fn().mockRejectedValue({ code: "draw_closed" }),
+    });
+    const { root } = mount(adapter);
+    await flush();
+    buttonByText(root, "Играть").click();
+    await flush();
+    expect(root.textContent).not.toMatch(/итог|розыгрыш|приз/i);
+    buttonByText(root, "Обновить").click();
+    await flush();
+    expect(root.textContent).toContain("Тренировка завершена");
+    expect(root.querySelector(".sphere, .preview, [role=timer]")).toBeNull();
+    buttonByText(root, "Рейтинг").click();
+    await flush();
+    expect(root.textContent).not.toMatch(/Играть|Заверши попытку|приз/i);
+    expect(adapter.send).toHaveBeenCalledTimes(1);
+  });
+
+  it("switches to read-only when the deadline passes on the open page", async () => {
+    vi.useFakeTimers();
+    const adapter = fakeAdapter({ bootstrap: vi.fn().mockResolvedValue({
+      ...giftEventTrainingBootstrap,
+      config: { ...giftEventTrainingBootstrap.config, drawAt: "2026-12-31T12:00:01Z" },
+    }) });
+    const { root } = mount(adapter);
+    await flush();
+    const play = buttonByText(root, "Играть");
+    await vi.advanceTimersByTimeAsync(1000);
+    play.click();
+    await flush();
+    expect(root.textContent).toContain("Тренировка завершена");
+    expect(root.textContent).not.toMatch(/Играть|Нажимай|приз|До конца/i);
+    expect(adapter.send).not.toHaveBeenCalled();
+  });
+
+  it("explains round_active and refreshes by GET without repeating the start", async () => {
+    vi.useFakeTimers();
+    const adapter = fakeAdapter({
+      bootstrap: vi.fn().mockResolvedValue(giftEventTrainingBootstrap),
+      send: vi.fn().mockRejectedValue({ code: "round_active" }),
+    });
+    const { root } = mount(adapter);
+    await flush();
+    buttonByText(root, "Играть").click();
+    await flush();
+    expect(root.textContent).toContain("Дождись окончания текущего раунда");
+    expect(root.querySelector("[data-gift-back]")).toBeTruthy();
+    buttonByText(root, "Обновить").click();
+    await flush();
+    expect(adapter.bootstrap).toHaveBeenCalledTimes(2);
+    expect(adapter.send).toHaveBeenCalledTimes(1);
+    expect(buttonByText(root, "Играть")).toBeTruthy();
+  });
+
+  it("waits for the existing round on re-entry, then enables a fresh start", async () => {
+    vi.useFakeTimers();
+    const game = { ...state.game, attempts: 1, round: {
+      seed: 7, started: Date.parse("2026-12-31T11:59:50Z"), date: "2026-12-31", gifts: 18, lastThrow: 0, catches: 0,
+    } };
+    const adapter = fakeAdapter({ bootstrap: vi.fn().mockResolvedValue({
+      ...giftEventTrainingBootstrap, state: { ...state, game },
+    }) });
+    const { root } = mount(adapter);
+    await flush();
+    expect(root.textContent).toContain("Дождись окончания текущего раунда");
+    expect(root.textContent).not.toContain("Играть");
+    await vi.advanceTimersByTimeAsync(20_000);
+    buttonByText(root, "Обновить").click();
+    await flush();
+    expect(buttonByText(root, "Играть")).toBeTruthy();
+    expect(adapter.send).not.toHaveBeenCalled();
   });
 
   it("ignores a second click on «Играть» while roundStart is still in flight", async () => {

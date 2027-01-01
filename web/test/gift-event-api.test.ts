@@ -119,6 +119,15 @@ describe("gift event API client", () => {
     expect(Object.keys(body)).toEqual(["event"]);
   });
 
+  it.each(["round_active", "draw_closed"])("passes %s through from the router without replay", async (error) => {
+    const post = vi.spyOn(apiClient, "post").mockRejectedValue({
+      response: { status: 400, data: { error } },
+    });
+    await expect(sendGiftEvent({ type: "roundStart", date: "2026-12-31", now: 1, seed: 1 }))
+      .rejects.toMatchObject({ status: 400, code: error });
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
   it("never retries a failed POST: one pointer action makes exactly one request", async () => {
     const post = vi.spyOn(apiClient, "post").mockRejectedValue({
       response: { status: 503, data: { error: "temporarily_unavailable" } },

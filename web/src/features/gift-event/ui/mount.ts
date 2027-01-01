@@ -84,8 +84,7 @@ export function mountGiftEvent(
   let current: Tab = 'hub';
   let day = mskDate();
   let busy = false;
-  /** A roundStart request is in flight; a second click on «Играть» is ignored. */
-  let starting = false;
+  let closedDrawAt: string | undefined;
   let disposed = false;
   let queue: Promise<unknown> = Promise.resolve();
   let clock: number | undefined;
@@ -109,6 +108,7 @@ export function mountGiftEvent(
     const target = event.target as Element | null;
     if (target && typeof target.closest === 'function' && target.closest('[data-gift-back]')) {
       event.preventDefault();
+      dispose();
       options.onBack();
     }
   };
@@ -137,7 +137,23 @@ export function mountGiftEvent(
     root.scrollTop = 0;
   }
 
-  /** Сколько осталось до конца тренировки: дни и часы по московскому времени сервера. */
+  function closed() {
+    if (!data) return false;
+    const { drawAt } = data.config;
+    return closedDrawAt === drawAt || Date.parse(drawAt) <= Date.now();
+  }
+
+  function activeRound() {
+    const round = data!.state.game.round;
+    return round && round.date === data!.config.today &&
+      round.started + data!.content.game.duration * 1000 > Date.now();
+  }
+
+  function refreshHome() {
+    current = 'hub';
+    void load();
+  }
+
   function untilTrainingEnd() {
     const left = Date.parse(data!.config.drawAt) - Date.now();
     if (!(left > 0)) return 'завершена';
@@ -151,14 +167,16 @@ export function mountGiftEvent(
   function failure(error: unknown, retry: () => void) {
     if (disposed) return;
     const e = (error ?? {}) as Failure;
-    // draw_closed — итоги готовы, призовой экран доступен даже без bootstrap.
-    if (e.code === 'draw_closed') {
+    if (e.code === 'draw_closed' || e.code === 'round_active') {
+      const ended = e.code === 'draw_closed';
+      if (ended) closedDrawAt = data?.config.drawAt;
       setScreen(`<div class="ny-gate">${back('corner')}<section class="card gate">
-        ${logo}<h1>Розыгрыш завершён</h1><p>Тренировка закрыта. Итоги турнира уже можно посмотреть.</p></section></div>`);
+        ${logo}<h1>${ended ? 'Тренировка завершена' : 'Раунд ещё идёт'}</h1>
+        <p>${ended ? 'Новые попытки и нажатия больше недоступны.' : 'Дождись окончания текущего раунда и нажми «Обновить».'}</p></section></div>`);
       const panel = root.querySelector<HTMLElement>('section');
       if (!panel) return;
-      if (data) panel.append(button('Призы турнира', () => show('gift')));
-      panel.append(button('Обновить', () => void load(), 'plain'));
+      panel.append(button('Обновить', refreshHome));
+      if (ended && data) panel.append(button('Посмотреть статистику', () => show('hub'), 'plain'));
       return;
     }
     // event_disabled / campaign_over — не «ошибка»: экран объясняет состояние и даёт обновление.
@@ -181,7 +199,7 @@ export function mountGiftEvent(
     if (gate && channel) panel.append(button('Подписаться на канал', () => adapter.openUrl(channel), reason === 'channel' ? 'primary' : 'secondary'));
     if (gate && cabinet) panel.append(button('Открыть кабинет', () => adapter.openUrl(cabinet), reason === 'subscription' ? 'primary' : 'secondary'));
     panel.append(button(gate ? 'Проверить ещё раз' : t.retry, gate ? () => void load() : retry, gate ? 'plain' : 'primary'));
-    if (!gate && data) panel.append(button('На главную', () => void load(), 'plain'));
+    if (!gate && data) panel.append(button('На главную', refreshHome, 'plain'));
   }
 
   async function load() {
@@ -194,7 +212,7 @@ export function mountGiftEvent(
       if (disposed) return;
       const fresh = await adapter.bootstrap();
       if (disposed) return;
-      data = fresh;
+      data = { ...fresh };
       day = mskDate();
       show(current);
     } catch (e) {
@@ -212,7 +230,16 @@ export function mountGiftEvent(
   // Ответы на быстрые нажатия не должны перезаписывать более новое состояние.
   function send(event: GameEvent) {
     const pending = queue.then(async () => {
-      const response = await adapter.send(event);
+      if (disposed) throw new Error('disposed');
+      if (closed()) throw Object.assign(new Error('draw_closed'), { code: 'draw_closed' });
+      const response = await adapter.send(event).catch((error: unknown) => {
+        // A tap may still be in flight when the player opens another tab or
+        // starts a round. Invalidate queued writes before the next one runs.
+        if (!disposed && (error as Failure | null)?.code === 'draw_closed') {
+          closedDrawAt = data?.config.drawAt;
+        }
+        throw error;
+      });
       if (!disposed && data) {
         data.state = response.state;
         displayScore(ratingPoints(data.state));
@@ -231,18 +258,25 @@ export function mountGiftEvent(
       </header><main></main><nav aria-label="Разделы"></nav></div>`);
     const balance = root.querySelector<HTMLElement>('.balance');
     if (balance) balance.onclick = () => show('rating');
-    const left = root.querySelector<HTMLElement>('.countdown b');
-    if (left) {
+    const timer = root.querySelector<HTMLElement>('.countdown')!;
+    if (closed()) {
+      timer.outerHTML = '<div class="countdown"><span>Тренировка</span><b>завершена</b></div>';
+    } else {
+      const left = timer.querySelector('b')!;
       const tick = () => { left.textContent = untilTrainingEnd(); };
       tick();
       clock = window.setInterval(() => {
         if (!left.isConnected || disposed) return window.clearInterval(clock);
+        if (closed()) return show('hub');
+        if (!busy && day !== mskDate()) return void load();
         tick();
       }, 1000);
     }
     const nav = root.querySelector<HTMLElement>('nav');
     if (nav) {
+      if (closed()) nav.style.gridTemplateColumns = 'repeat(3, 1fr)';
       for (const key of Object.keys(t.tabs) as Tab[]) {
+        if (closed() && key === 'gift') continue;
         const item = button(t.tabs[key], () => show(key), 'tab');
         item.insertAdjacentHTML('afterbegin', glyph(key));
         if (key === tab) item.setAttribute('aria-current', 'page');
@@ -258,8 +292,19 @@ export function mountGiftEvent(
   }
 
   function playAction(panel: HTMLElement, label: string) {
+    if (closed()) return;
+    if (data!.config.campaignActive && activeRound()) {
+      panel.insertAdjacentHTML('beforeend', '<p>Дождись окончания текущего раунда и нажми «Обновить».</p>');
+      panel.append(button('Обновить', refreshHome));
+      return;
+    }
     if (remaining() > 0 && data!.config.campaignActive) {
-      panel.append(button(label, () => void start()));
+      const playButton = button(label, () => {
+        if (!playButton.isConnected || busy) return;
+        playButton.disabled = true;
+        void start();
+      });
+      panel.append(playButton);
     } else {
       const msg = document.createElement('p');
       msg.textContent = data!.config.campaignActive ? t.limit : beforeStart(data!.config)
@@ -269,6 +314,14 @@ export function mountGiftEvent(
   }
 
   function home(body: HTMLElement) {
+    if (closed()) {
+      const { state, content } = data!;
+      body.innerHTML = `<section class="card result">${parcel}<h1>Тренировка завершена</h1>
+        <p>Очки рейтинга: ${ratingPoints(state)}</p>
+        <p>Волшебный шар: ${state.tapper.count} из ${content.tapper.goal}</p></section>`;
+      body.querySelector('section')!.append(button('Обновить', refreshHome, 'secondary'));
+      return;
+    }
     body.className = 'home';
     mountClicker(
       body,
@@ -297,12 +350,10 @@ export function mountGiftEvent(
 
   async function start() {
     const boot = data;
-    if (disposed || busy || !boot || starting) return;
+    if (disposed || busy || !boot) return;
+    if (closed()) return show('hub');
     if (day !== mskDate()) return load();
-    starting = true;
     busy = true;
-    const playButton = [...root.querySelectorAll('button')].find((el) => el.textContent?.trim() === t.play || el.textContent?.trim() === t.replay);
-    if (playButton) playButton.disabled = true;
     setScreen(`<div class="ny-gate">${back('corner')}<div role="status">Готовим подарки…</div></div>`);
     try {
       // Let earlier hub actions settle before timing the round-start request.
@@ -313,9 +364,12 @@ export function mountGiftEvent(
       // leg to approximate the server start without relying on clock sync.
       const sentAt = performance.now();
       await send({ type: 'roundStart', now: Date.now(), date: boot.config.today, seed: 1 });
-      starting = false;
       const receivedAt = performance.now();
       if (disposed) return;
+      if (closed()) {
+        busy = false;
+        return show('hub');
+      }
       const roundStartedAt = sentAt + (receivedAt - sentAt) / 2;
       setScreen(`<main class="arena">${back('arena-back')}</main>`);
       const arena = root.querySelector<HTMLElement>('main.arena');
@@ -327,6 +381,7 @@ export function mountGiftEvent(
         game => {
           if (disposed) return;
           busy = false;
+          if (closed()) return show('hub');
           const body = shell('hub');
           body.innerHTML = `<section class="card result">${parcel}
             <h1>Попытка завершена</h1>
@@ -338,18 +393,16 @@ export function mountGiftEvent(
           playAction(panel, t.replay);
           panel.append(button('Посмотреть рейтинг', () => show('rating'), 'secondary'));
         },
-        (error, retry) => {
+        error => {
           if (disposed) return;
           busy = false;
-          failure(error, retry);
+          failure(error, refreshHome);
         },
         roundStartedAt,
       );
     } catch (e) {
-      starting = false;
       if (disposed) return;
       busy = false;
-      if (playButton && playButton.isConnected) playButton.disabled = false;
       failure(e, () => void load());
     }
   }
@@ -362,12 +415,12 @@ export function mountGiftEvent(
     displayScore(me?.catches ?? ratingPoints(data!.state));
     body.innerHTML = `<h1>Рейтинг</h1><section class="card">
       <div class="row"><h2>Моё место</h2><b>${me ? `№ ${me.place}` : '—'}</b></div>
-      <p>${me ? `Очков: ${me.catches}` : data!.player.superuser
+      <p>${me ? `Очков: ${me.catches}` : closed() ? 'Нет завершённых попыток.' : data!.player.superuser
         ? 'Тренировочный аккаунт не участвует в рейтинге.' : 'Заверши попытку, чтобы попасть в рейтинг.'}</p>
       <p class="rule">${data!.config.trainingOnly ? 'Тренировочные очки и бонусы серии не переносятся в турнир.' : 'Складываем очки всех завершённых попыток, бонусы серии и очки за друзей.'} При равенстве выше тот, кто набрал сумму раньше.</p></section>
       <section class="card"><h2>Топ-20</h2>${top.length ? `<table><thead><tr><th>Место</th><th>Игрок</th><th>Очки</th></tr></thead>
       <tbody>${top.slice(0, 20).map(p => `<tr class="${me?.place === p.place ? 'mine' : ''}"><td>${p.place}</td>
-      <td>${escape(p.name)}</td><td>${p.catches}</td></tr>`).join('')}</tbody></table>` : '<p>Здесь появятся первые результаты.</p>'}</section>`;
+      <td>${escape(p.name)}</td><td>${p.catches}</td></tr>`).join('')}</tbody></table>` : '<p>Нет результатов.</p>'}</section>`;
     const panel = body.querySelector<HTMLElement>('section');
     if (panel) playAction(panel, remaining() === data!.content.game.attemptsPerDay ? t.play : t.replay);
   }
@@ -375,9 +428,9 @@ export function mountGiftEvent(
   async function showPrizes(body: HTMLElement) {
     await queue;
     if (disposed || !body.isConnected) return;
-    const { drawn, mine, drawAt } = await adapter.prizes();
+    const { drawn, mine, drawAt, list } = await adapter.prizes();
     if (disposed || !body.isConnected) return;
-    const list = data!.content.prizes;
+    if (closed()) return show('hub');
     // Первые три места — на пьедестале из подарочных коробок, остальные — таблицей.
     const podium = [2, 1, 3].map(place => list.find(p => p.places[0] === place && p.places[1] === place))
       .filter(p => p !== undefined)
@@ -394,7 +447,7 @@ export function mountGiftEvent(
       <section class="card"><h2>Остальные призы турнира</h2><table><thead><tr><th>Место</th><th>Приз</th></tr></thead>
       <tbody>${rest.map(({ places: [a, b], title }) => `<tr class="${mine && mine.place >= a && mine.place <= b ? 'mine' : ''}">
         <td>${a === b ? a : `${a}–${b}`}</td><td>${escape(title)}</td></tr>`).join('')}</tbody></table></section>`;
-    if (!drawn) return;
+    if (!drawn || data!.config.trainingOnly) return;
     const panel = body.querySelector<HTMLElement>('section');
     if (!panel) return;
     const place = mine?.place ?? (await adapter.leaderboard()).me?.place;
@@ -409,7 +462,8 @@ export function mountGiftEvent(
     if (disposed || !body.isConnected) return;
     const fresh = await adapter.bootstrap();
     if (disposed || !body.isConnected) return;
-    data = fresh;
+    data = { ...fresh };
+    if (closed() && root.querySelector('.countdown[role="timer"]')) return show('hub');
     displayScore(ratingPoints(data.state));
     const { player, config, state, codes, pendingPoints, earnedDays, pendingDays, content } = data;
     const { inviter, invited, minTaps, maxFriends } = content.referral;
@@ -425,7 +479,7 @@ export function mountGiftEvent(
       <p>Эти баллы d3mvpn не входят в рейтинг.</p>
       <div class="row">Всего<b>${state.points}</b></div>
       <div class="row">Ожидают переноса в кабинет<b>${pendingPoints ?? 0}</b></div></section>` : ''}`;
-    if (config.trainingOnly) return;
+    if (config.trainingOnly || closed()) return;
     mountSubscription(body, config.cabinetUrl, adapter);
     const friends = document.createElement('section');
     friends.className = 'card';
@@ -458,6 +512,7 @@ export function mountGiftEvent(
 
   function show(tab: Tab) {
     if (disposed || !data) return;
+    if (closed() && tab === 'gift') tab = 'hub';
     current = tab;
     const body = shell(tab);
     if (tab === 'hub') return home(body);
@@ -469,7 +524,7 @@ export function mountGiftEvent(
 
   void load();
 
-  return () => {
+  function dispose() {
     if (disposed) return;
     disposed = true;
     clearScreenEffects();
@@ -480,5 +535,6 @@ export function mountGiftEvent(
     queue = Promise.resolve();
     data = undefined;
     root.replaceChildren();
-  };
+  }
+  return dispose;
 }

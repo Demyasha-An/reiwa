@@ -78,7 +78,7 @@ export function play(
   data: Bootstrap,
   send: Send,
   done: (game: GameResult) => void,
-  failure: (error: unknown, retry: () => void) => void,
+  failure: (error: unknown) => void,
   /**
    * Estimated moment the SERVER started this round, on the performance.now()
    * timeline. The caller estimates it as send time + half the roundStart RTT,
@@ -162,20 +162,11 @@ export function play(
     status.textContent = 'Сохраняем результат…';
     try {
       const { result } = await send({ type: 'roundFinish', date, now: Date.now(), seed });
+      if (stopped) return;
       if (!result.game) throw new Error('no_game');
       done(result.game);
     } catch (error) {
-      const code = (error as { code?: unknown } | null)?.code;
-      // Тренировка уже закрыта (или её отключили) — показываем, что
-      // попытка не сохранилась, и возвращаемся на главный экран с обновлением,
-      // вместо тупикового экрана ошибки.
-      if (code === 'event_disabled' || code === 'draw_closed' || code === 'campaign_over' || (error instanceof Error && error.message === 'campaign_over')) {
-        status.textContent = 'Тренировка завершена — попытка не сохранена.';
-        later(() => failure(error, () => {}), 1600);
-        return;
-      }
-      ending = false;
-      failure(error, finish);
+      if (!stopped) failure(error);
     }
   }
 
@@ -188,6 +179,10 @@ export function play(
 
   function draw() {
     if (stopped) return;
+    if (Date.now() >= Date.parse(data.config.drawAt)) {
+      failure({ code: 'draw_closed' });
+      return;
+    }
     const time = elapsed();
     const seconds = `${Math.max(0, Math.ceil(rules.duration - time))} с`;
     if (clock!.textContent !== seconds) clock!.textContent = seconds;
@@ -286,10 +281,8 @@ export function play(
       if (stopped) return;
       const code = (error as { code?: unknown } | null)?.code;
       const hot = typeof code === 'string' && code.toUpperCase() === 'CHIMNEY_HOT';
-      if (code === 'event_disabled' || code === 'draw_closed' || code === 'campaign_over' || (error instanceof Error && error.message === 'campaign_over')) {
-        // Сервер закрыл тренировку посреди раунда: не даём сделать ещё бросок.
-        gifts = 0;
-        status.textContent = 'Тренировка завершена — попытка не сохранена.';
+      if (code === 'event_disabled' || code === 'draw_closed' || code === 'campaign_over' || code === 'no_round') {
+        failure(error);
         return;
       }
       status.textContent = hot ? t.hotBlocked : t.failed;

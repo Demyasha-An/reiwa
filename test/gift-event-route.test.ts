@@ -312,6 +312,15 @@ describe("gift-event POST /gift-event/event", () => {
 });
 
 describe("gift-event error mapping", () => {
+  it.each(["round_active", "draw_closed"])("preserves %s on roundStart", async (error) => {
+    const { adminClient } = fakeAdmin(async () => ({ error }));
+    const reply = await call(makeApp(adminClient), "POST", "/api/v1/gift-event/event", {
+      event: { type: "roundStart" },
+    });
+    expect(reply.status).toBe(400);
+    expect(reply.body).toEqual({ error });
+  });
+
   it("turns a Rezeis 200 {error} into 400 {error} for event and reads", async () => {
     const { adminClient } = fakeAdmin(async () => ({ error: "no_round" }));
     const event = await call(makeApp(adminClient), "POST", "/api/v1/gift-event/event", {
